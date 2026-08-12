@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<!--
+  Photo Editor (MOD.01)
+  Non-destructive color adjustments (via ctx.filter) + destructive transform
+  ops (crop/rotate/flip, which bake into the base canvas) + draggable text
+  layers. See /js/photo-editor.js for the full write-up of how those two
+  editing models are kept separate but still share one undo/redo stack.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photo Editor — PixelForge</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/variables.css" />
+  <link rel="stylesheet" href="../../css/base.css" />
+  <link rel="stylesheet" href="../../css/editor.css" />
+</head>
+<body>
+  <div class="editor">
+
+    <div class="transport">
+      <div class="transport-left">
+        <a href="../../index.html" class="transport-back">← Tools</a>
+        <div class="transport-title">MOD.01 <span>PHOTO EDITOR</span></div>
+      </div>
+      <div class="transport-right">
+        <button class="btn btn-icon" id="btn-undo" title="Undo" disabled>↺ Undo</button>
+        <button class="btn btn-icon" id="btn-redo" title="Redo" disabled>↻ Redo</button>
+        <button class="btn" id="btn-reset" disabled>Reset</button>
+        <button class="btn btn-primary" id="btn-export-png" disabled>Export PNG</button>
+        <button class="btn" id="btn-export-jpg" disabled>Export JPG</button>
+      </div>
+    </div>
+
+    <div class="editor-body">
+      <div class="stage" id="stage">
+        <!-- Empty state: shown until a file is loaded -->
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a photo">
+          <div class="dz-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          </div>
+          <h3>Drop a photo here</h3>
+          <p>or click to browse — JPG, PNG, or WebP. Nothing is uploaded, it stays on this device.</p>
+          <span class="btn">Choose File</span>
+        </div>
+        <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" class="visually-hidden" />
+
+        <!-- Canvas + crop overlay live here once an image is loaded -->
+        <div class="stage-canvas-wrap checkerboard" id="canvas-wrap" style="display:none;">
+          <canvas id="canvas"></canvas>
+          <div class="crop-box" id="crop-box" style="display:none;">
+            <div class="crop-handle nw"></div>
+            <div class="crop-handle ne"></div>
+            <div class="crop-handle sw"></div>
+            <div class="crop-handle se"></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="rail" id="rail" style="display:none;">
+
+        <div class="rail-section">
+          <h4>Adjust</h4>
+          <div class="field">
+            <div class="field-row"><label for="r-brightness">Brightness</label><span class="readout" id="v-brightness">100</span></div>
+            <input type="range" id="r-brightness" min="0" max="200" value="100" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-contrast">Contrast</label><span class="readout" id="v-contrast">100</span></div>
+            <input type="range" id="r-contrast" min="0" max="200" value="100" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-saturation">Saturation</label><span class="readout" id="v-saturation">100</span></div>
+            <input type="range" id="r-saturation" min="0" max="200" value="100" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-hue">Hue</label><span class="readout" id="v-hue">0</span></div>
+            <input type="range" id="r-hue" min="-180" max="180" value="0" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-blur">Blur</label><span class="readout" id="v-blur">0</span></div>
+            <input type="range" id="r-blur" min="0" max="20" value="0" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-grayscale">Grayscale</label><span class="readout" id="v-grayscale">0</span></div>
+            <input type="range" id="r-grayscale" min="0" max="100" value="0" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-sepia">Sepia</label><span class="readout" id="v-sepia">0</span></div>
+            <input type="range" id="r-sepia" min="0" max="100" value="0" />
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h4>Presets</h4>
+          <div class="preset-grid">
+            <button class="btn" data-preset="none">None</button>
+            <button class="btn" data-preset="mono">Mono</button>
+            <button class="btn" data-preset="vintage">Vintage</button>
+            <button class="btn" data-preset="cold">Cold</button>
+            <button class="btn" data-preset="punch">Punch</button>
+            <button class="btn" data-preset="invert">Invert</button>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h4>Transform</h4>
+          <div class="rail-btn-row">
+            <button class="btn" id="btn-rotate-ccw" title="Rotate left">⟲ Left</button>
+            <button class="btn" id="btn-rotate-cw" title="Rotate right">⟳ Right</button>
+          </div>
+          <div class="rail-btn-row" style="margin-top:8px;">
+            <button class="btn" id="btn-flip-h">Flip ↔</button>
+            <button class="btn" id="btn-flip-v">Flip ↕</button>
+          </div>
+          <div class="rail-btn-row" style="margin-top:8px;">
+            <button class="btn" id="btn-crop-start">Crop…</button>
+            <button class="btn btn-primary" id="btn-crop-apply" style="display:none;">Apply Crop</button>
+            <button class="btn" id="btn-crop-cancel" style="display:none;">Cancel</button>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h4>Text</h4>
+          <button class="btn" id="btn-add-text" style="width:100%; margin-bottom: 12px;">+ Add Text Layer</button>
+          <div id="layer-list"></div>
+
+          <div id="text-fields" style="display:none;">
+            <div class="field">
+              <label for="t-content">Content</label>
+              <input type="text" id="t-content" />
+            </div>
+            <div class="field-row" style="margin-bottom:12px;">
+              <div class="field" style="flex:1; margin-bottom:0;">
+                <label for="t-size">Size</label>
+                <input type="range" id="t-size" min="12" max="140" value="48" />
+              </div>
+              <input type="color" id="t-color" value="#edeff6" />
+            </div>
+            <button class="btn btn-danger" id="btn-delete-text" style="width:100%;">Delete Layer</button>
+          </div>
+        </div>
+
+        <p class="support-note">Drag text directly on the canvas to reposition it. Adjustments apply live; each commits to undo history when you release the slider.</p>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../../js/utils/dom-utils.js"></script>
+  <script src="../../js/utils/canvas-utils.js"></script>
+  <script src="../../js/utils/history.js"></script>
+  <script src="../../js/utils/download.js"></script>
+  <script src="../../js/photo-editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+/* =============================================================================
+   variables.css
+   Single source of truth for the visual language: an "instrument panel"
+   aesthetic (deep ink background, amber + cyan signal colors, mono readouts)
+   that ties back to what the tools actually do: scanlines, signal glitches,
+   channel shifts. Every other stylesheet should read colors/spacing/type
+   from here instead of hard-coding values, so the whole app can be re-themed
+   by editing this one file.
+   ========================================================================= */
+
+:root {
+  /* --- Color: surfaces ------------------------------------------------- */
+  --ink: #121319;        /* page background */
+  --panel: #1b1d27;       /* raised surface: cards, control rail, nav */
+  --panel-2: #22242f;     /* inputs, wells, anything "inside" a panel */
+  --hairline: #2b2e3b;    /* borders / dividers, kept subtle on purpose */
+
+  /* --- Color: text -------------------------------------------------------- */
+  --paper: #edeff6;       /* primary text, slightly warm off-white */
+  --mist: #8a8fa3;        /* secondary / muted text, captions, hints */
+
+  /* --- Color: signal accents ----------------------------------------------
+     Two accents instead of one, echoing the analog/digital pairing in the
+     tools themselves: amber = warm CRT-phosphor / primary action / record,
+     cyan = cool digital readout / selection / focus / links. */
+  --signal-amber: #f2a93c;
+  --signal-amber-dim: #7a5a29;
+  --signal-cyan: #4fd8c4;
+  --signal-cyan-dim: #26514c;
+  --danger: #e2555f;
+
+  /* --- Type ---------------------------------------------------------------- */
+  --font-display: 'Space Grotesk', 'Segoe UI', sans-serif;
+  --font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Consolas', monospace;
+
+  /* --- Spacing scale (multiples of 4px) ------------------------------------ */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* --- Radius: small and hardware-like, never bubbly ------------------------ */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* --- Motion --------------------------------------------------------------- */
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+
+  /* --- Layout ----------------------------------------------------------------- */
+  --control-rail-width: 300px;
+  --topbar-height: 56px;
+}

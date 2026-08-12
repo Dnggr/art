@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!--
+  Video Editor (MOD.02)
+  A hidden <video> element is the decode source; a visible <canvas> is what
+  the user actually sees and what gets exported, so filters/captions can be
+  drawn on top of every frame. See /js/video-editor.js for how export mixes
+  the canvas's video track with the original audio via Web Audio.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Editor — PixelForge</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/variables.css" />
+  <link rel="stylesheet" href="../../css/base.css" />
+  <link rel="stylesheet" href="../../css/editor.css" />
+</head>
+<body>
+  <div class="editor">
+
+    <div class="transport">
+      <div class="transport-left">
+        <a href="../../index.html" class="transport-back">← Tools</a>
+        <div class="transport-title">MOD.02 <span>VIDEO EDITOR</span></div>
+      </div>
+      <div class="transport-right">
+        <button class="btn" id="btn-reset" disabled>Reset</button>
+        <button class="btn btn-primary" id="btn-export" disabled>Export WebM</button>
+      </div>
+    </div>
+
+    <div class="editor-body">
+      <div class="stage" id="stage">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a video">
+          <div class="dz-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          </div>
+          <h3>Drop a video here</h3>
+          <p>or click to browse — MP4 or WebM. Nothing is uploaded, it stays on this device.</p>
+          <span class="btn">Choose File</span>
+        </div>
+        <input type="file" id="file-input" accept="video/mp4,video/webm" class="visually-hidden" />
+
+        <div class="stage-canvas-wrap checkerboard" id="canvas-wrap" style="display:none;">
+          <canvas id="canvas"></canvas>
+        </div>
+        <!-- Hidden decode source: never shown directly, the canvas mirrors it every frame. -->
+        <video id="video" class="visually-hidden" playsinline muted></video>
+      </div>
+
+      <aside class="rail" id="rail" style="display:none;">
+
+        <div class="rail-section">
+          <h4>Adjust</h4>
+          <div class="field">
+            <div class="field-row"><label for="r-brightness">Brightness</label><span class="readout" id="v-brightness">100</span></div>
+            <input type="range" id="r-brightness" min="0" max="200" value="100" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-contrast">Contrast</label><span class="readout" id="v-contrast">100</span></div>
+            <input type="range" id="r-contrast" min="0" max="200" value="100" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-saturation">Saturation</label><span class="readout" id="v-saturation">100</span></div>
+            <input type="range" id="r-saturation" min="0" max="200" value="100" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-grayscale">Grayscale</label><span class="readout" id="v-grayscale">0</span></div>
+            <input type="range" id="r-grayscale" min="0" max="100" value="0" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-sepia">Sepia</label><span class="readout" id="v-sepia">0</span></div>
+            <input type="range" id="r-sepia" min="0" max="100" value="0" />
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h4>Caption</h4>
+          <div class="field">
+            <label for="c-text">Text</label>
+            <input type="text" id="c-text" placeholder="Add a caption…" />
+          </div>
+          <div class="field-row" style="margin-bottom:12px;">
+            <div class="field" style="flex:1; margin-bottom:0;">
+              <label for="c-position">Position</label>
+              <select id="c-position">
+                <option value="bottom">Bottom</option>
+                <option value="center">Center</option>
+                <option value="top">Top</option>
+              </select>
+            </div>
+            <input type="color" id="c-color" value="#edeff6" />
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h4>Playback</h4>
+          <div class="field">
+            <label for="p-speed">Speed</label>
+            <select id="p-speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="p-volume">Volume</label><span class="readout" id="v-volume">100</span></div>
+            <input type="range" id="p-volume" min="0" max="100" value="100" />
+          </div>
+        </div>
+
+        <p class="support-note" id="export-support"></p>
+      </aside>
+    </div>
+
+    <div class="timeline" id="timeline" style="display:none;">
+      <div class="timeline-row">
+        <button class="btn btn-icon" id="btn-play" title="Play/Pause">▶</button>
+        <input type="range" id="r-scrub" min="0" max="1000" value="0" step="1" style="flex:1;" />
+        <span class="timeline-readout" id="v-scrub">0:00 / 0:00</span>
+      </div>
+      <div class="timeline-row">
+        <label for="r-trim-start">Trim in</label>
+        <input type="range" id="r-trim-start" min="0" max="1000" value="0" step="1" style="flex:1;" />
+        <span class="timeline-readout" id="v-trim-start">0:00</span>
+      </div>
+      <div class="timeline-row">
+        <label for="r-trim-end">Trim out</label>
+        <input type="range" id="r-trim-end" min="0" max="1000" value="1000" step="1" style="flex:1;" />
+        <span class="timeline-readout" id="v-trim-end">0:00</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../js/utils/dom-utils.js"></script>
+  <script src="../../js/utils/canvas-utils.js"></script>
+  <script src="../../js/utils/download.js"></script>
+  <script src="../../js/video-editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<!--
+  Glitch FX (MOD.03)
+  Unlike the Photo Editor's ctx.filter-based adjustments, these effects
+  (pixelate, RGB channel shift, grain) need per-pixel manipulation that the
+  CSS filter API can't do, so this page always re-derives its output from a
+  pristine copy of the source image rather than editing in place. See
+  /js/glitch-fx.js for the full breakdown.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glitch FX — PixelForge</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/variables.css" />
+  <link rel="stylesheet" href="../../css/base.css" />
+  <link rel="stylesheet" href="../../css/editor.css" />
+</head>
+<body>
+  <div class="editor">
+
+    <div class="transport">
+      <div class="transport-left">
+        <a href="../../index.html" class="transport-back">← Tools</a>
+        <div class="transport-title">MOD.03 <span>GLITCH FX</span></div>
+      </div>
+      <div class="transport-right">
+        <button class="btn" id="btn-reset" disabled>Reset</button>
+        <button class="btn btn-primary" id="btn-export" disabled>Export PNG</button>
+      </div>
+    </div>
+
+    <div class="editor-body">
+      <div class="stage" id="stage">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload an image">
+          <div class="dz-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </div>
+          <h3>Drop an image here</h3>
+          <p>or click to browse — JPG, PNG, or WebP. Nothing is uploaded, it stays on this device.</p>
+          <span class="btn">Choose File</span>
+        </div>
+        <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" class="visually-hidden" />
+
+        <div class="stage-canvas-wrap checkerboard" id="canvas-wrap" style="display:none;">
+          <canvas id="canvas"></canvas>
+        </div>
+      </div>
+
+      <aside class="rail" id="rail" style="display:none;">
+
+        <div class="rail-section">
+          <h4>Presets</h4>
+          <div class="preset-grid">
+            <button class="btn" data-preset="clean">Clean</button>
+            <button class="btn" data-preset="pixel">Pixel</button>
+            <button class="btn" data-preset="crt">CRT</button>
+            <button class="btn" data-preset="corrupted">Corrupted</button>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h4>Pixelate</h4>
+          <div class="field">
+            <div class="field-row"><label for="r-pixel">Block size</label><span class="readout" id="v-pixel">1</span></div>
+            <input type="range" id="r-pixel" min="1" max="40" value="1" />
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h4>Channel Shift</h4>
+          <div class="field">
+            <div class="field-row"><label for="r-shift">Offset</label><span class="readout" id="v-shift">0</span></div>
+            <input type="range" id="r-shift" min="0" max="30" value="0" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-grain">Grain</label><span class="readout" id="v-grain">0</span></div>
+            <input type="range" id="r-grain" min="0" max="100" value="0" />
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h4>Scanlines</h4>
+          <div class="field">
+            <div class="field-row"><label for="r-scan-opacity">Intensity</label><span class="readout" id="v-scan-opacity">0</span></div>
+            <input type="range" id="r-scan-opacity" min="0" max="100" value="0" />
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="r-scan-spacing">Spacing</label><span class="readout" id="v-scan-spacing">4</span></div>
+            <input type="range" id="r-scan-spacing" min="2" max="16" value="4" />
+          </div>
+        </div>
+
+        <p class="support-note">All effects are destructive-preview only — they always start fresh from your original image, so you can stack sliders freely without compounding errors.</p>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../../js/utils/dom-utils.js"></script>
+  <script src="../../js/utils/canvas-utils.js"></script>
+  <script src="../../js/utils/download.js"></script>
+  <script src="../../js/glitch-fx.js"></script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+/* =============================================================================
+   base.css
+   Resets + shared primitives (buttons, inputs, sliders, cards) so every tool
+   page looks and behaves consistently without repeating styles per page.
+   ========================================================================= */
+
+* ,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* PROBLEM: browser default font-size can be user-overridden, which is
+     good for accessibility -- so we deliberately do NOT reset it to a fixed
+     px value. rem-based sizing below still respects the user's preference. */
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+  color: var(--mist);
+}
+
+a {
+  color: var(--signal-cyan);
+  text-decoration: none;
+}
+a:hover { text-decoration: underline; }
+
+img, video, canvas { max-width: 100%; display: block; }
+
+/* --- Focus states -----------------------------------------------------------
+   Quality-floor requirement: every interactive element needs a visible
+   keyboard focus ring. We use a custom ring (not the default blue) so it
+   matches the palette, but we never remove it outright. */
+:focus-visible {
+  outline: 2px solid var(--signal-cyan);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* --- Reduced motion -----------------------------------------------------------
+   Quality-floor requirement: respect prefers-reduced-motion globally.
+   Individual scripts (home.js, glitch-fx.js) also check this flag in JS
+   before starting any requestAnimationFrame loop that is purely decorative. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --- Layout utility ------------------------------------------------------------ */
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--space-5);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --- Buttons --------------------------------------------------------------------
+   Flat, small-radius, hardware-panel feel rather than soft SaaS buttons. */
+.btn {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  background: var(--panel-2);
+  color: var(--paper);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.btn:hover { border-color: var(--signal-cyan); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--signal-amber);
+  border-color: var(--signal-amber);
+  color: #1a1300;
+  font-weight: 600;
+}
+.btn-primary:hover { border-color: var(--signal-amber); filter: brightness(1.08); }
+
+.btn-icon {
+  padding: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-danger { border-color: var(--danger); color: var(--danger); }
+.btn-danger:hover { background: rgba(226, 85, 95, 0.12); }
+
+/* --- Form controls: labels, text inputs, color/range ---------------------------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+label, .label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mist);
+}
+
+.readout {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--signal-cyan);
+  min-width: 34px;
+  text-align: right;
+}
+
+input[type="text"],
+input[type="number"] {
+  font-family: var(--font-body);
+  font-size: 13px;
+  background: var(--panel-2);
+  border: 1px solid var(--hairline);
+  color: var(--paper);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  width: 100%;
+}
+input[type="text"]:focus, input[type="number"]:focus { border-color: var(--signal-cyan); }
+
+input[type="color"] {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+/* Sliders styled like console faders rather than the default OS slider. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--panel-2);
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--signal-amber);
+  cursor: pointer;
+  border: none;
+  margin-top: -5px;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--signal-amber);
+  cursor: pointer;
+  border: none;
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--panel-2);
+}
+
+select {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--panel-2);
+  color: var(--paper);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* --- Card primitive, reused by home.css's module grid --------------------------- */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+}
+
+/* --- Checkerboard background: signals "transparent" in a canvas preview --------- */
+.checkerboard {
+  background-image:
+    linear-gradient(45deg, #2a2c38 25%, transparent 25%),
+    linear-gradient(-45deg, #2a2c38 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2a2c38 75%),
+    linear-gradient(-45deg, transparent 75%, #2a2c38 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+  background-color: #232430;
+}

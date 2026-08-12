@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!--
+  index.html — PixelForge landing page.
+  Free, browser-only photo/video tools. No sign-up, no upload to a server:
+  every effect below runs on-device via the Canvas API, so this can stay
+  free to run forever (there's no per-user server cost).
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PixelForge — Free browser-based photo &amp; video tools</title>
+  <meta name="description" content="Free, no-signup photo and video editing tools that run entirely in your browser. Crop, filter, glitch, and export — nothing is ever uploaded." />
+
+  <!-- Type: Space Grotesk (display) + IBM Plex Sans (body) + IBM Plex Mono (readouts/labels) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/home.css" />
+</head>
+<body>
+
+  <header class="site-nav">
+    <div class="container">
+      <a href="index.html" class="brand"><span class="brand-dot"></span> PIXELFORGE</a>
+      <nav>
+        <a href="#modules">Tools</a>
+        <a href="https://github.com/" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="hero-eyebrow">// browser-based creative tools</span>
+        <h1>Edit photos and video<br /><em>without the upload.</em></h1>
+        <p class="lede">
+          Three focused tools for images and video: crop &amp; adjust, trim &amp; filter,
+          and glitch effects. Everything renders on your device — nothing you open here
+          ever leaves your browser.
+        </p>
+        <div class="hero-actions">
+          <a href="tools/photo-editor/index.html" class="btn btn-primary">Open Photo Editor</a>
+          <a href="#modules" class="btn">See all tools</a>
+        </div>
+        <p class="hero-note"><strong>Free, forever.</strong> No account, no watermark, no upload limit — it's just your browser doing the work.</p>
+      </div>
+
+      <div class="hero-demo">
+        <!-- Live signature demo: this canvas is animated by home.js using the
+             same pixelate/scanline/channel-shift routines as the Glitch FX
+             tool, so the homepage literally runs the product instead of
+             describing it. -->
+        <canvas id="hero-canvas" width="480" height="360" aria-hidden="true"></canvas>
+        <div class="hero-demo-strip">
+          <span class="rec-dot">LIVE PREVIEW</span>
+          <span id="hero-fps">GLITCH FX MODULE</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="modules" id="modules">
+      <div class="modules-heading">
+        <h2>Pick a tool</h2>
+        <span>03 MODULES</span>
+      </div>
+      <div class="module-grid">
+
+        <a href="tools/photo-editor/index.html" class="module-card card">
+          <span class="module-id">MOD.01 — PHOTO</span>
+          <h3>Photo Editor</h3>
+          <p>Crop, rotate, adjust color, layer in text, and export as PNG or JPG. Full undo/redo.</p>
+          <div class="module-tags"><span>crop</span><span>filters</span><span>text</span></div>
+        </a>
+
+        <a href="tools/video-editor/index.html" class="module-card card">
+          <span class="module-id">MOD.02 — VIDEO</span>
+          <h3>Video Editor</h3>
+          <p>Trim a clip, apply live color adjustments, add a caption, and export to WebM with audio.</p>
+          <div class="module-tags"><span>trim</span><span>captions</span><span>export</span></div>
+        </a>
+
+        <a href="tools/glitch-fx/index.html" class="module-card card">
+          <span class="module-id">MOD.03 — FX</span>
+          <h3>Glitch FX</h3>
+          <p>Pixelate, shift RGB channels, add scanlines and film grain for a broken-signal look.</p>
+          <div class="module-tags"><span>pixelate</span><span>scanlines</span><span>grain</span></div>
+        </a>
+
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>PixelForge — MIT licensed, runs 100% client-side.</span>
+      <a href="https://github.com/" target="_blank" rel="noopener">Source on GitHub →</a>
+    </div>
+  </footer>
+
+  <script src="js/utils/dom-utils.js"></script>
+  <script src="js/utils/canvas-utils.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>
