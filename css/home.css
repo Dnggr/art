@@ -168,6 +168,28 @@
   transform: translateY(-2px);
   text-decoration: none;
 }
+
+/* A card for a feature that's planned but not shipped yet (see README) --
+   same shape as a real module card so it sits naturally in the grid, but
+   visibly inert: no link, dimmed, no hover lift. */
+.module-card.disabled { cursor: default; opacity: 0.55; }
+.module-card.disabled:hover { border-color: var(--hairline); transform: none; }
+.module-card.disabled:hover::after { opacity: 0; animation: none; }
+
+.module-badge {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--hairline);
+  color: var(--mist);
+}
 .module-id {
   font-family: var(--font-mono);
   font-size: 11px;

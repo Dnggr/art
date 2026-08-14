@@ -90,11 +90,46 @@ PF.canvas = {
     ].join(' ');
   },
 
-  /** Default "neutral" adjustment values, reused by photo + video editors. */
+  /** Default "neutral" adjustment values, reused by any ctx.filter-based effect. */
   defaultAdjustments() {
     return {
       brightness: 100, contrast: 100, saturation: 100,
       hue: 0, blur: 0, grayscale: 0, sepia: 0, invert: 0,
     };
+  },
+
+  /**
+   * Returns a cached offscreen canvas sized exactly w x h, creating (or
+   * resizing) it only when needed.
+   *
+   * PROBLEM: video effects redraw on every animation frame (~30fps). Any
+   * effect that needs an offscreen scratch canvas (a downsampled copy, a
+   * ping-pong buffer, etc.) would otherwise call `document.createElement`
+   * dozens of times a second, which churns garbage collection and can
+   * cause visible stutter.
+   * SOLUTION: each effect module keeps one small `{}` "cache" object in
+   * its own closure and passes it here; this function only allocates a new
+   * canvas the first time, or when the requested size actually changes
+   * (e.g. the user picked a new working resolution) -- every other call
+   * just clears and returns the existing one.
+   *
+   * @param {{canvas?: HTMLCanvasElement, w?: number, h?: number}} cache a plain object the caller owns and reuses across calls
+   */
+  scratchCanvas(cache, w, h) {
+    if (!cache.canvas || cache.w !== w || cache.h !== h) {
+      cache.canvas = document.createElement('canvas');
+      cache.canvas.width = w;
+      cache.canvas.height = h;
+      cache.w = w;
+      cache.h = h;
+    }
+    return cache.canvas;
+  },
+
+  /** Clamps an integer to [min, max]. Shared by any effect doing manual
+   * pixel-index math (channel shift, displacement sampling, etc.) where an
+   * out-of-range index would read outside the source image. */
+  clampInt(v, min, max) {
+    return v < min ? min : v > max ? max : v;
   },
 };

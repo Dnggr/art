@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!--
+  ReColor tool page.
+  This file is deliberately tiny: it loads the shared studio engine plus
+  this one effect module, then hands off to PF.Studio.mount(). All of the
+  actual UI (upload zone, controls, canvas, export) is built at runtime by
+  studio-engine.js from the "recolor" module's registered param schema
+  -- see js/effects/recolor.js and js/studio-engine.js.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReColor — PixelForge</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/variables.css" />
+  <link rel="stylesheet" href="../../css/base.css" />
+  <link rel="stylesheet" href="../../css/studio.css" />
+</head>
+<body>
+  <div id="app"><!-- built by PF.Studio.mount() --></div>
+
+  <script src="../../js/utils/dom-utils.js"></script>
+  <script src="../../js/utils/canvas-utils.js"></script>
+  <script src="../../js/utils/noise.js"></script>
+  <script src="../../js/utils/download.js"></script>
+  <script src="../../js/effects/registry.js"></script>
+  <script src="../../js/effects/recolor.js"></script>
+  <script src="../../js/studio-engine.js"></script>
+  <script>PF.Studio.mount('recolor');</script>
+</body>
+</html>

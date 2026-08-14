@@ -1,0 +1,161 @@
+/* =============================================================================
+   studio.css
+   Shell for every effect tool page, built dynamically by studio-engine.js.
+   Same "workbench" bones as the old editor.css (transport bar, canvas
+   stage, control rail) but generalized: the rail now renders whatever mix
+   of range/select/toggle/color controls an effect's param schema asks for,
+   instead of one page hand-authored per tool.
+   ========================================================================= */
+
+.editor { height: 100vh; display: flex; flex-direction: column; }
+
+/* --- Transport bar ------------------------------------------------------------- */
+.transport {
+  height: var(--topbar-height);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel);
+  gap: var(--space-4);
+}
+.transport-left, .transport-right { display: flex; align-items: center; gap: var(--space-2); }
+.transport-back {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--mist);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.transport-back:hover { color: var(--paper); text-decoration: none; }
+.transport-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14px;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--hairline);
+}
+.transport-title span { color: var(--signal-amber); }
+
+/* --- Main body: stage + rail ----------------------------------------------------- */
+.editor-body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1fr var(--control-rail-width);
+  min-height: 0;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  overflow: auto;
+  min-width: 0;
+}
+.stage-canvas-wrap {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - var(--topbar-height) - 2 * var(--space-6));
+}
+
+.dropzone {
+  width: min(560px, 90%);
+  border: 1px dashed var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8) var(--space-5);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+.dropzone:hover, .dropzone.dragover { border-color: var(--signal-cyan); background: rgba(79, 216, 196, 0.05); }
+.dropzone .dz-icon { color: var(--signal-amber); margin-bottom: var(--space-4); }
+.dropzone h3 { font-size: 16px; margin-bottom: var(--space-2); }
+.dropzone p { font-size: 13px; }
+.dropzone .btn { margin-top: var(--space-4); }
+
+/* --- Control rail ------------------------------------------------------------------ */
+.rail { border-left: 1px solid var(--hairline); background: var(--panel); overflow-y: auto; padding: var(--space-4); }
+.rail-section { padding-bottom: var(--space-4); margin-bottom: var(--space-4); border-bottom: 1px solid var(--hairline); }
+.rail-section:last-child { border-bottom: none; }
+.rail-section h4 {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal-amber);
+  margin-bottom: var(--space-3);
+}
+
+.preset-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.preset-row .btn { flex: 1 1 auto; font-size: 10px; }
+
+/* Generic param control row -- built by renderControl() for each entry in
+   an effect's params[] schema. Layout adapts slightly per control type but
+   they all share this same label + control rhythm. */
+.param-field { margin-bottom: var(--space-4); }
+.param-field:last-child { margin-bottom: 0; }
+.param-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+
+/* Toggle switch (for boolean params) -- a small track+thumb rather than a
+   bare checkbox, to match the rest of the "hardware panel" control set. */
+.toggle { position: relative; display: inline-block; width: 34px; height: 20px; flex: 0 0 auto; }
+.toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.toggle-track {
+  position: absolute; inset: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--mist);
+  transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+.toggle input:checked + .toggle-track { border-color: var(--signal-amber); }
+.toggle input:checked + .toggle-track::after { transform: translateX(14px); background: var(--signal-amber); }
+.toggle input:focus-visible + .toggle-track { outline: 2px solid var(--signal-cyan); outline-offset: 2px; }
+
+/* Two color pickers side by side (many effects pair an "ink"/"shadow" with
+   a "paper"/"highlight" color) share a row without wrapping awkwardly. */
+.param-color-pair { display: flex; gap: var(--space-3); }
+.param-color-pair .param-field { flex: 1 1 0; margin-bottom: 0; }
+
+/* --- Timeline (video trim) ------------------------------------------------------------ */
+.timeline { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--hairline); background: var(--panel); flex: 0 0 auto; }
+.timeline-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+.timeline-row:last-child { margin-bottom: 0; }
+.timeline-row label { flex: 0 0 70px; }
+.timeline-readout { font-family: var(--font-mono); font-size: 11px; color: var(--signal-cyan); flex: 0 0 auto; min-width: 96px; text-align: right; }
+
+/* --- Support / status text ------------------------------------------------------------ */
+.support-note { font-family: var(--font-mono); font-size: 11px; color: var(--mist); line-height: 1.6; }
+.support-note.warn { color: var(--signal-amber); }
+
+/* --- Media-type tabs (shown only when an effect accepts both image+video,
+   before a file is loaded, so the dropzone's accept filter is unambiguous) ---- */
+.media-tabs { display: flex; gap: var(--space-2); margin-bottom: var(--space-5); justify-content: center; }
+.media-tabs .btn.active { border-color: var(--signal-amber); color: var(--signal-amber); }
+
+@media (max-width: 860px) {
+  .editor-body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .rail { border-left: none; border-top: 1px solid var(--hairline); max-height: 42vh; }
+}

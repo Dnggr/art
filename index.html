@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <!--
   index.html — PixelForge landing page.
-  Free, browser-only photo/video tools. No sign-up, no upload to a server:
-  every effect below runs on-device via the Canvas API, so this can stay
-  free to run forever (there's no per-user server cost).
+  11 free, browser-only effect generators for photos and video. No sign-up,
+  no upload to a server: everything below runs on-device via the Canvas
+  API, so this can stay free to run forever (there's no per-user server
+  cost). See README.md for the full architecture writeup.
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PixelForge — Free browser-based photo &amp; video tools</title>
-  <meta name="description" content="Free, no-signup photo and video editing tools that run entirely in your browser. Crop, filter, glitch, and export — nothing is ever uploaded." />
+  <title>PixelForge — Free browser-based effects for photo &amp; video</title>
+  <meta name="description" content="Eleven free, no-signup effect generators for photos and video — halftone, ASCII, dither, glitch, glass distortion, and more. Runs entirely in your browser." />
 
-  <!-- Type: Space Grotesk (display) + IBM Plex Sans (body) + IBM Plex Mono (readouts/labels) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -36,29 +36,25 @@
   <main class="container">
     <section class="hero">
       <div>
-        <span class="hero-eyebrow">// browser-based creative tools</span>
-        <h1>Edit photos and video<br /><em>without the upload.</em></h1>
+        <span class="hero-eyebrow">// 11 browser-based effect generators</span>
+        <h1>Automatic effects<br /><em>for photo &amp; video.</em></h1>
         <p class="lede">
-          Three focused tools for images and video: crop &amp; adjust, trim &amp; filter,
-          and glitch effects. Everything renders on your device — nothing you open here
-          ever leaves your browser.
+          Upload an image or clip, pick an effect, and PixelForge applies it live —
+          halftone, ASCII, dither, glitch, glass distortion, and more. No timeline
+          to learn, nothing rendered on a server.
         </p>
         <div class="hero-actions">
-          <a href="tools/photo-editor/index.html" class="btn btn-primary">Open Photo Editor</a>
-          <a href="#modules" class="btn">See all tools</a>
+          <a href="tools/glitch/index.html" class="btn btn-primary">Try Glitch</a>
+          <a href="#modules" class="btn">See all 11 tools</a>
         </div>
-        <p class="hero-note"><strong>Free, forever.</strong> No account, no watermark, no upload limit — it's just your browser doing the work.</p>
+        <p class="hero-note"><strong>Free, forever.</strong> No account, no watermark — the live preview to the right is the actual Glitch module running on this page.</p>
       </div>
 
       <div class="hero-demo">
-        <!-- Live signature demo: this canvas is animated by home.js using the
-             same pixelate/scanline/channel-shift routines as the Glitch FX
-             tool, so the homepage literally runs the product instead of
-             describing it. -->
         <canvas id="hero-canvas" width="480" height="360" aria-hidden="true"></canvas>
         <div class="hero-demo-strip">
           <span class="rec-dot">LIVE PREVIEW</span>
-          <span id="hero-fps">GLITCH FX MODULE</span>
+          <span>GLITCH MODULE</span>
         </div>
       </div>
     </section>
@@ -66,30 +62,94 @@
     <section class="modules" id="modules">
       <div class="modules-heading">
         <h2>Pick a tool</h2>
-        <span>03 MODULES</span>
+        <span>11 MODULES</span>
       </div>
       <div class="module-grid">
 
-        <a href="tools/photo-editor/index.html" class="module-card card">
-          <span class="module-id">MOD.01 — PHOTO</span>
-          <h3>Photo Editor</h3>
-          <p>Crop, rotate, adjust color, layer in text, and export as PNG or JPG. Full undo/redo.</p>
-          <div class="module-tags"><span>crop</span><span>filters</span><span>text</span></div>
+        <a href="tools/halftone/index.html" class="module-card card">
+          <span class="module-id">MOD.01 — HALFTONE</span>
+          <h3>Halftone</h3>
+          <p>Retro angled dot-matrix printing patterns. Circle, square, or diamond dots sized by darkness.</p>
+          <div class="module-tags"><span>dots</span><span>print</span><span>retro</span></div>
         </a>
 
-        <a href="tools/video-editor/index.html" class="module-card card">
-          <span class="module-id">MOD.02 — VIDEO</span>
-          <h3>Video Editor</h3>
-          <p>Trim a clip, apply live color adjustments, add a caption, and export to WebM with audio.</p>
-          <div class="module-tags"><span>trim</span><span>captions</span><span>export</span></div>
+        <a href="tools/ascii/index.html" class="module-card card">
+          <span class="module-id">MOD.02 — ASCII</span>
+          <h3>ASCII</h3>
+          <p>Live ASCII art from images and video. Pick a character set, mono ink or full source color.</p>
+          <div class="module-tags"><span>text</span><span>terminal</span><span>mono</span></div>
         </a>
 
-        <a href="tools/glitch-fx/index.html" class="module-card card">
-          <span class="module-id">MOD.03 — FX</span>
-          <h3>Glitch FX</h3>
-          <p>Pixelate, shift RGB channels, add scanlines and film grain for a broken-signal look.</p>
-          <div class="module-tags"><span>pixelate</span><span>scanlines</span><span>grain</span></div>
+        <a href="tools/dither/index.html" class="module-card card">
+          <span class="module-id">MOD.03 — DITHER</span>
+          <h3>Dither</h3>
+          <p>Ordered Bayer or Floyd-Steinberg error-diffusion dithering for retro pixel-art noise.</p>
+          <div class="module-tags"><span>retro</span><span>pixel-art</span><span>noise</span></div>
         </a>
+
+        <a href="tools/recolor/index.html" class="module-card card">
+          <span class="module-id">MOD.04 — RECOLOR</span>
+          <h3>ReColor</h3>
+          <p>Duotone gradient-map recoloring, with an optional slow hue drift for video.</p>
+          <div class="module-tags"><span>duotone</span><span>poster</span><span>color</span></div>
+        </a>
+
+        <a href="tools/blocks/index.html" class="module-card card">
+          <span class="module-id">MOD.05 — BLOCKS</span>
+          <h3>Blocks</h3>
+          <p>Lego-like block mosaics with raised studs and beveled side shading.</p>
+          <div class="module-tags"><span>mosaic</span><span>blocks</span><span>3d</span></div>
+        </a>
+
+        <a href="tools/pointerfill/index.html" class="module-card card">
+          <span class="module-id">MOD.06 — POINTERFILL</span>
+          <h3>PointerFill</h3>
+          <p>Binarize the image, then fill the bright regions with a tiled glyph pattern.</p>
+          <div class="module-tags"><span>binarize</span><span>pattern</span><span>tile</span></div>
+        </a>
+
+        <a href="tools/blur-studio/index.html" class="module-card card">
+          <span class="module-id">MOD.07 — BLUR STUDIO</span>
+          <h3>Blur Studio</h3>
+          <p>Linear, radial zoom, and wave blur modes for images and video.</p>
+          <div class="module-tags"><span>blur</span><span>motion</span><span>wave</span></div>
+        </a>
+
+        <a href="tools/glitch/index.html" class="module-card card">
+          <span class="module-id">MOD.08 — GLITCH</span>
+          <h3>Glitch</h3>
+          <p>Channel-shift, grain, scanlines, and block corruption for a broken-signal look.</p>
+          <div class="module-tags"><span>glitch</span><span>crt</span><span>vhs</span></div>
+        </a>
+
+        <a href="tools/glass/index.html" class="module-card card">
+          <span class="module-id">MOD.09 — GLASS</span>
+          <h3>Glass</h3>
+          <p>View the image through a textured pane of distorted glass.</p>
+          <div class="module-tags"><span>refraction</span><span>distortion</span></div>
+        </a>
+
+        <a href="tools/droste/index.html" class="module-card card">
+          <span class="module-id">MOD.10 — DROSTE</span>
+          <h3>Droste</h3>
+          <p>Recursive picture-in-picture zoom tunnel — spinning, nested, infinite-looking.</p>
+          <div class="module-tags"><span>tunnel</span><span>recursive</span><span>spiral</span></div>
+        </a>
+
+        <a href="tools/blobtrace/index.html" class="module-card card">
+          <span class="module-id">MOD.11 — BLOBTRACE</span>
+          <h3>BlobTrace</h3>
+          <p>Detects high-contrast points and connects them into a tracking-style network overlay.</p>
+          <div class="module-tags"><span>tracking</span><span>network</span><span>nodes</span></div>
+        </a>
+
+        <div class="module-card card disabled">
+          <span class="module-badge">Soon</span>
+          <span class="module-id">MOD.12 — PULSESYNC</span>
+          <h3>PulseSync</h3>
+          <p>Beat-reactive pulse and flash effects driven by a video's own audio track. Needs its own real-time audio-analysis pipeline, so it's not in this release.</p>
+          <div class="module-tags"><span>audio</span><span>beat-sync</span></div>
+        </div>
 
       </div>
     </section>
@@ -104,6 +164,8 @@
 
   <script src="js/utils/dom-utils.js"></script>
   <script src="js/utils/canvas-utils.js"></script>
+  <script src="js/effects/registry.js"></script>
+  <script src="js/effects/glitch.js"></script>
   <script src="js/home.js"></script>
 </body>
 </html>

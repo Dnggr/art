@@ -1,35 +1,52 @@
 # PixelForge
 
-Free, browser-based photo and video editing tools. No sign-up, no upload to
-a server, no watermark — every effect runs on-device with the Canvas,
-`MediaRecorder`, and Web Audio APIs already built into the browser. Because
-there's no backend doing the work, there's no per-user cost, which is what
-makes it realistic to give away for free.
+Eleven free, browser-based effect generators for photos and video. Upload an
+image or a clip, pick an effect, adjust a few sliders, export. No sign-up,
+no upload to a server, no watermark — every effect runs on-device with the
+Canvas, `MediaRecorder`, and Web Audio APIs already built into the browser.
+Because there's no backend doing the work, there's no per-user cost, which
+is what makes it realistic to give away for free.
 
 Inspired by the general idea behind [artkit.cc](https://artkit.cc) — a kit
-of small, focused, browser-based creative tools rather than one giant
-editor. This is an independent, from-scratch implementation: its own name,
-design, and code, built to be easy to extend with more tools later.
+of small, purpose-built creative tools (halftone, glitch, ASCII, blob
+tracking...) rather than one general-purpose editor. This is an
+independent, from-scratch implementation: its own name, design, and code.
+An earlier version of this project shipped a generic crop/adjust/trim
+editor instead — that's gone now, in favor of the effect generators below,
+which is what this kind of tool is actually supposed to be.
 
-**Live modules:**
-| Module | What it does |
-|---|---|
-| **Photo Editor** | Crop, rotate/flip, brightness/contrast/saturation/hue/blur, filter presets, draggable text layers, undo/redo, PNG/JPG export |
-| **Video Editor** | Trim, live color filters, captions, playback speed/volume, WebM export (video **+ audio**) |
-| **Glitch FX** | Pixelate, RGB channel shift, scanlines, film grain |
+## The 11 modules
+
+| # | Module | What it does |
+|---|---|---|
+| 01 | **Halftone** | Angled dot-matrix print reproduction — circle/square/diamond dots sized by darkness |
+| 02 | **ASCII** | Live text-art rendering, mono ink or full source color, three character sets |
+| 03 | **Dither** | Ordered Bayer or Floyd–Steinberg error-diffusion dithering, optional pixel-art chunking |
+| 04 | **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
+| 05 | **Blocks** | Lego-style mosaic with beveled edges and raised studs |
+| 06 | **PointerFill** | Binarizes the image, fills the bright side with a tiled glyph pattern |
+| 07 | **Blur Studio** | Linear, radial-zoom, and wave blur modes |
+| 08 | **Glitch** | Channel-shift, film grain, scanlines, and datamosh-style block corruption |
+| 09 | **Glass** | Displaces pixels through a stable, seeded noise field for a glass-refraction look |
+| 10 | **Droste** | Recursive picture-in-picture zoom tunnel |
+| 11 | **BlobTrace** | Finds high-contrast points and connects them into a tracking-style network |
+
+All 11 accept **both images and video**. Video effects re-render every
+frame live, and export to WebM (with audio) via `MediaRecorder` — see
+"Known limitations" below for what that trade-off costs you.
+
+**Not included yet: PulseSync** (audio beat-reactive pulse/flash effects,
+artkit's TriggerWave). It's marked "Soon" on the homepage rather than left
+out silently. The other 11 effects only need an image or video frame as
+input; PulseSync additionally needs a real-time audio-analysis pipeline
+(FFT-based beat detection) feeding a modulation value into a render loop,
+which is a genuinely separate subsystem rather than another drop-in effect
+module. It's a natural next module to add using the same architecture (see
+"Adding a new effect" below) — it just isn't rushed into this pass.
 
 ## Quick start
 
-There is **no build step**. Every page uses classic `<script>` tags (not ES
-modules), specifically so this works by just double-clicking `index.html` —
-no `npm install`, no bundler, no local server required.
-
-1. Download/clone this folder.
-2. Open `index.html` in a modern browser (Chrome, Edge, or Firefox recommended).
-3. That's it.
-
-If you'd rather serve it (closer to how it'll behave once deployed), any
-static server works, e.g.:
+No build step. Open `index.html` directly, or serve the folder:
 
 ```bash
 npx serve .
@@ -37,91 +54,122 @@ npx serve .
 python3 -m http.server 8000
 ```
 
-## Deploying it for free
+Deploy for free on GitHub Pages, Netlify, Vercel, or Cloudflare Pages —
+it's a static site, drag-and-drop or connect-the-repo is all any of them need.
 
-Since this is a static site with zero server-side code, any of these free
-tiers works with no configuration:
+## Architecture: one engine, many effect modules
 
-- **GitHub Pages** — push this repo, enable Pages on the `main` branch.
-- **Netlify** / **Vercel** / **Cloudflare Pages** — drag-and-drop this
-  folder onto their dashboard, or connect the GitHub repo for auto-deploys.
-
-There's no environment variable or API key to configure — the whole app is
-client-side.
-
-## Project structure
+Instead of one hand-written HTML+JS page per tool (11 nearly-identical
+copies of "upload zone, sliders, canvas, export"), every tool page is a
+~15-line shell that loads a shared engine plus one effect module:
 
 ```
 pixelforge/
-├── index.html                  # Landing page (tool gallery + live demo hero)
+├── index.html                    # Gallery — 11 module cards + a live Glitch demo in the hero
 ├── css/
-│   ├── variables.css           # Design tokens: colors, type, spacing, motion
-│   ├── base.css                # Resets + shared components (buttons, sliders, cards)
-│   ├── home.css                # Landing page styles
-│   └── editor.css              # Shared "workbench" shell used by all 3 tools
+│   ├── variables.css             # Design tokens
+│   ├── base.css                  # Resets + shared components (buttons, toggles, sliders)
+│   ├── home.css                  # Landing page
+│   └── studio.css                # Shared tool-page shell (transport bar, stage, rail, timeline)
 ├── js/
 │   ├── utils/
-│   │   ├── dom-utils.js        # $ helpers, drag-and-drop wiring, rAF throttle
-│   │   ├── canvas-utils.js     # Image loading, HiDPI sizing, filter-string builder
-│   │   ├── history.js          # Capped undo/redo stack (used by the photo editor)
-│   │   └── download.js         # Canvas/Blob → saved file helpers
-│   ├── home.js                 # Hero canvas animation
-│   ├── photo-editor.js
-│   ├── video-editor.js
-│   └── glitch-fx.js
+│   │   ├── dom-utils.js          # $ helpers, drag-and-drop wiring, rAF throttle
+│   │   ├── canvas-utils.js       # Image loading, scratch-canvas caching, clampInt
+│   │   ├── noise.js              # Seeded PRNG + smooth value-noise field (used by Glass)
+│   │   └── download.js           # Canvas/Blob → saved file helpers
+│   ├── effects/
+│   │   ├── registry.js           # PF.Effects.register()/.get() + the MOD.XX display order
+│   │   ├── halftone.js
+│   │   ├── ascii.js
+│   │   ├── dither.js
+│   │   ├── recolor.js
+│   │   ├── blocks.js
+│   │   ├── pointerfill.js
+│   │   ├── blur-studio.js
+│   │   ├── glitch.js
+│   │   ├── glass.js
+│   │   ├── droste.js
+│   │   └── blobtrace.js
+│   ├── studio-engine.js          # THE shared engine — upload, param rail, render loop, export
+│   └── home.js                   # Hero canvas (calls the real glitch.js apply(), not a copy)
 └── tools/
-    ├── photo-editor/index.html
-    ├── video-editor/index.html
-    └── glitch-fx/index.html
+    └── <effect-id>/index.html    # ~15 lines: load engine + one effect module, call mount()
 ```
 
-Every file has a header comment explaining its role, and inline
-`PROBLEM:` / `SOLUTION:` comments at the genuinely tricky parts (canvas
-tainting, HiDPI sizing, the video export audio graph, pixelation
-performance, history-stack memory, etc.) — start there if you're getting
-oriented in the code.
+Every effect module registers itself with a small schema:
 
-## Why no framework?
+```js
+PF.Effects.register({
+  id: 'halftone',
+  name: 'Halftone',
+  tagline: 'Retro angled dot-matrix printing patterns.',
+  accepts: ['image', 'video'],
+  params: [
+    { key: 'cellSize', label: 'Dot spacing', type: 'range', min: 4, max: 32, default: 10 },
+    { key: 'shape', label: 'Dot shape', type: 'select', options: ['circle', 'square', 'diamond'], default: 'circle' },
+    { key: 'ink', label: 'Ink', type: 'color', default: '#0b0c10' },
+    { key: 'invert', label: 'Invert', type: 'toggle', default: false },
+    // ...
+  ],
+  presets: { newsprint: { cellSize: 8, shape: 'circle', /* ... */ } },
+  apply(ctx, source, w, h, params, timeMs) {
+    // draw the effect onto ctx, reading from `source` (a <canvas> for
+    // images, the live <video> element for video) at size w×h.
+  },
+});
+```
 
-For a project meant to be forked and self-hosted for free by anyone, plain
-HTML/CSS/JS keeps the barrier to "I changed a line of code and it works" as
-low as possible. `js/utils/*.js` hangs everything off a single global
-`window.PF` namespace instead of ES module `import`/`export`, specifically
-so the app still works when opened directly from disk (`file://...`), which
-is how a lot of people will first try it.
+`studio-engine.js` reads that schema and builds everything: the upload
+zone, one rail control per param (range/select/toggle/color), the preset
+row, the live preview loop (event-driven for images, a continuous
+`requestAnimationFrame` loop for video so param changes never need to
+explicitly trigger a redraw), the trim timeline, and WebM export.
 
-## Adding a new tool module
+Every file still has header comments on its role and inline
+`PROBLEM:`/`SOLUTION:` notes at the genuinely tricky parts — the video
+export audio graph, why pixelation/halftone downscale-then-upscale instead
+of looping pixels, why Glass pre-expands its noise field instead of
+sampling it per-pixel, why BlobTrace's point-selection is a deliberately
+simplified stand-in for real blob detection, and so on.
 
-The three tools intentionally share one shell so a fourth one is mostly
-copy-and-adjust:
+## Adding a new effect
 
-1. Duplicate `tools/glitch-fx/` (the simplest tool) to `tools/your-tool/`.
-2. Reuse `.dropzone`, `.stage-canvas-wrap`, and `.rail` markup from
-   `editor.css` — you get the layout, responsiveness, and focus states for
-   free.
-3. Write `js/your-tool.js` using the same `PF.dom` / `PF.canvas` /
-   `PF.download` helpers the existing tools use.
-4. Add a `.module-card` to `index.html`'s module grid.
+This is now the entire process:
+
+1. Create `js/effects/your-effect.js`. Write one `apply(ctx, source, w, h, params, timeMs)` function and call `PF.Effects.register({...})` with your param schema.
+2. Create `tools/your-effect/index.html` — copy any existing tool page and change the effect id and `<title>` (two lines).
+3. Add `'your-effect'` to the `ORDER` array in `js/effects/registry.js`.
+4. Add a `.module-card` to `index.html`'s gallery grid.
+
+No changes to `studio-engine.js` required for a typical slider/select/color/toggle effect.
 
 ## Known limitations
 
-- **No EXIF orientation parsing.** A photo taken in portrait mode on some
-  phones may load sideways. Most phones already bake orientation into the
-  pixels on export/share, so this mostly affects raw camera-roll originals.
-- **Large images are downscaled for editing** (2400px longest side in the
-  Photo Editor, 1600px in Glitch FX, 1280px in the Video Editor) to keep
-  live filter previews smooth. Exports come from that working resolution,
-  not the original file's full resolution.
-- **Video export re-encodes to WebM (VP8/VP9 + Opus).** There's no
-  server-side `ffmpeg` here, so trimming works by re-recording the trimmed
-  playback range live via `MediaRecorder` rather than losslessly cutting
-  the original file. Output won't be bit-identical to the source, and very
-  old browsers (older Safari in particular) may not support in-browser
-  video export at all — the Video Editor detects this and disables Export
-  with an explanation rather than failing silently.
-- **JPG export flattens transparency to black**, a standard behavior of the
-  JPEG format itself (no alpha channel), not something this app can work
-  around.
+- **Video export re-encodes to WebM (VP8/VP9 + Opus)**, not a lossless cut
+  of the original file — there's no server-side `ffmpeg` here, so trimming
+  works by re-recording the trimmed playback range live via
+  `MediaRecorder`. Very old browsers (older Safari especially) may not
+  support in-browser video export at all; affected tools detect this and
+  disable Export with an explanation instead of failing silently.
+- **Working resolution is capped** (1800px longest side for images, 720px
+  for video) to keep live preview smooth, especially for the per-pixel
+  effects (Glitch, Glass, ReColor, Dither) and the effects that redraw
+  every grid cell individually (Halftone, ASCII, Blocks). Exports come
+  from that working resolution.
+- **ASCII and Floyd–Steinberg Dither are the two heaviest effects on
+  video** — ASCII because each character cell costs one `fillText()` call,
+  Floyd–Steinberg because error diffusion is inherently sequential
+  (each pixel depends on the one before it, so it can't be parallelized
+  the way the rest of these effects can). Both still run, but may not
+  hold a smooth live framerate on longer or larger clips.
+- **BlobTrace is not real computer-vision blob detection** (no SIFT,
+  optical flow, or similar) — it's a lightweight, honest approximation
+  (coarse-grid local-contrast scoring + greedy point selection), chosen
+  specifically because it's cheap enough to rerun on every video frame.
+  See the comments in `effects/blobtrace.js` for the actual algorithm.
+- **No EXIF orientation parsing** for photo uploads — most phones already
+  bake orientation into the pixels on export/share, so this mostly affects
+  raw camera-roll originals viewed sideways.
 
 ## License
 
