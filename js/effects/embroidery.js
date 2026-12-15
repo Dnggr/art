@@ -11,7 +11,7 @@
  */
 (function () {
   const cache = {};
-  const palCache = { key: '', pal: null, n: 0 };
+  const palCache = {};
 
   const FABRIC = {
     twill: { base: '#2b3a2f', line: 'rgba(255,255,255,0.05)', angle: 1 },
@@ -82,16 +82,8 @@
     const gw = Math.max(2, Math.round(w / st)), gh = Math.max(2, Math.round(h / st));
     const data = PF.grid.pixels(cache, source, gw, gh);
     const n = Math.round(params.colors);
-    // Re-pick the palette only when the colors drift a lot, so video doesn't flicker.
-    let mr = 0, mg = 0, mb = 0;
-    for (let i = 0; i < data.length; i += 4) { mr += data[i]; mg += data[i + 1]; mb += data[i + 2]; }
-    const cnt = data.length / 4, mean = [mr / cnt, mg / cnt, mb / cnt];
-    const sig = gw + 'x' + gh + ':' + n;
-    const drift = palCache.mean ? Math.abs(mean[0] - palCache.mean[0]) + Math.abs(mean[1] - palCache.mean[1]) + Math.abs(mean[2] - palCache.mean[2]) : Infinity;
-    if (palCache.key !== sig || drift > 3 || (palCache.n++ % 45) === 0) {
-      palCache.pal = PF.grid.palette(data, n); palCache.key = sig; palCache.mean = mean;
-    }
-    const pal = palCache.pal;
+    // Re-pick the palette only when the picture changes, so video doesn't flicker.
+    const pal = PF.grid.stablePalette(palCache, data, n);
     const idx = new Uint8Array(gw * gh);
     for (let i = 0; i < idx.length; i++) idx[i] = PF.grid.nearest(pal, data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
 

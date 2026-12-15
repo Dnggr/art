@@ -103,7 +103,7 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Before / after** | **Compare** (<kbd>S</kbd>) splits the canvas with a draggable divider. Hold <kbd>B</kbd> to peek at the original. Works on video while it plays. |
 | **Zoom and pan** | Scroll or pinch to zoom around the cursor, drag to pan, <kbd>F</kbd> to fit, <kbd>1</kbd> for actual pixels. Pixel-exact rendering kicks in at 200% and above. |
 | **Undo / redo** | Every settings change is one undoable step (<kbd>Ctrl/⌘ Z</kbd>, <kbd>Ctrl/⌘ Shift Z</kbd>). A slider drag counts as one step, not hundreds. |
-| **Randomize** | <kbd>R</kbd> rolls new settings. Most rolls land on one of the tool's presets (a whole different style in the family) and then nudge the sliders around it, so every roll looks finished; tools without presets get readable ink/paper color pairs. |
+| **Randomize** | <kbd>R</kbd> rolls new settings. Most rolls land on one of the tool's presets (a whole different style in the family) and then nudge the sliders around it, so every roll looks finished. The other rolls keep the current style and recolor it from readable ink/paper pairs, assigned by role so ink never matches its paper. |
 | **Surprise me** | On the home page: opens a random tool with a fresh roll on the sample doodle (`tools/<id>/index.html#surprise`). |
 | **Presets** | One-click starting points. The active preset is highlighted, and stays highlighted until you change a setting. |
 | **Precise values** | Click any slider's number to type an exact value. Double-click a control's label to reset just that control. |

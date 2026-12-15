@@ -11,6 +11,7 @@
  */
 (function () {
   const cache = {};
+  const palCache = {};
 
   const PALETTES = {
     stone:     ['#efe6d2', '#d9c7a3', '#b8946a', '#8c5b3c', '#5e3a28', '#2c2420', '#a7412f', '#6c6f5a', '#c9b48a', '#3d4a52'],
@@ -36,7 +37,7 @@
     const gr = PF.grid.sobel(PF.grid.blur(L, gw, gh, 1), gw, gh);
 
     let pal = PALETTES[params.palette];
-    pal = pal ? pal.map(PF.fx.hexToRgb) : PF.grid.palette(data, 10);
+    pal = pal ? pal.map(PF.fx.hexToRgb) : PF.grid.stablePalette(palCache, data, 10);
     const styles = pal.map((c) => [PF.grid.rgb(c, 1.12), PF.grid.rgb(c, 1), PF.grid.rgb(c, 0.86)]);
 
     const pebble = params.palette === 'pebble';

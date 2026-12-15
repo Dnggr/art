@@ -19,6 +19,8 @@ PF.COLOR_PAIRS = [
   ['#f2f2f2', '#e5483b'],
 ];
 
+PF.BG_ROLE = /paper|bg|background|backdrop|wall|desktop|fabric|grout/i;
+
 PF.rollParams = function (mod, current, rand) {
   rand = rand || Math.random;
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
@@ -46,7 +48,10 @@ PF.rollParams = function (mod, current, rand) {
 
   if (!preset) {
     const pair = pick(PF.COLOR_PAIRS);
-    mod.params.filter((p) => p.type === 'color').forEach((p, i) => { out[p.key] = pair[i % 2]; });
+    // By role, not position: grounds (paper, background, wall...) get the
+    // second color, everything drawn on them the first, so ink never
+    // lands on paper of the same color.
+    mod.params.filter((p) => p.type === 'color').forEach((p) => { out[p.key] = PF.BG_ROLE.test(p.key) ? pair[1] : pair[0]; });
   }
   return out;
 };

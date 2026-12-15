@@ -11,7 +11,7 @@
  *      scrolls into view.
  */
 (function () {
-  const DEMO_EFFECTS = ['halftone', 'linocut', 'embroidery', 'sketch', 'recolor', 'blocks', 'cells', 'mosaic', 'glitch', 'patent', 'kaleidoscope'];
+  const DEMO_EFFECTS = ['halftone', 'linocut', 'embroidery', 'sketch', 'recolor', 'blocks', 'cells', 'mosaic', 'glitch', 'gridsplit', 'patent', 'kaleidoscope'];
   const INFO = { isStatic: true, audio: { active: false, level: 0, bass: 0, mid: 0, treble: 0 } };
   const isAnimated = (mod, p) => (typeof mod.animated === 'function' ? !!mod.animated(p) : !!mod.animated);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -111,6 +111,8 @@
     }).filter((sh) => sh.looks.length);
 
     // A steady 120 BPM kick for PulseSync, so it pulses without a soundtrack.
+    // Live previews act like video frames, so noise and clocks move.
+    const LIVE_INFO = { isStatic: false, audio: INFO.audio };
     const beatInfo = (t) => {
       const ph = (t % 500) / 500;
       const kick = Math.exp(-ph * 9);
@@ -120,7 +122,7 @@
       const look = sh.looks[sh.at % sh.looks.length];
       const src = doodle(sh.canvas.width, sh.canvas.height);
       try {
-        look.mod.apply(sh.ctx, src, sh.canvas.width, sh.canvas.height, look.params, t, sh.cfg.ids[0] === 'pulsesync' ? beatInfo(t) : INFO);
+        look.mod.apply(sh.ctx, src, sh.canvas.width, sh.canvas.height, look.params, t, sh.cfg.ids[0] === 'pulsesync' ? beatInfo(t) : sh.cfg.live ? LIVE_INFO : INFO);
       } catch (err) { console.error('[PixelForge] highlight "' + look.mod.id + '" failed:', err); }
       if (sh.tag) sh.tag.textContent = look.name;
     };

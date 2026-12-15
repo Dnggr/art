@@ -87,11 +87,42 @@
     assert(hit.size >= 2, 'only matched presets: ' + Array.from(hit).join(', '));
   });
 
+  test('rollParams never paints ink the paper color', () => {
+    const BG = /paper|bg|background|backdrop|wall|desktop|fabric|grout/i;
+    const rand = seeded(19);
+    mods().forEach((mod) => {
+      const colors = mod.params.filter((p) => p.type === 'color');
+      const bgs = colors.filter((p) => BG.test(p.key)), fgs = colors.filter((p) => !BG.test(p.key));
+      if (!bgs.length || !fgs.length) return;
+      for (let n = 0; n < 300; n++) {
+        const r = PF.rollParams(mod, defaultsFor(mod), rand);
+        bgs.forEach((b) => fgs.forEach((f) => {
+          // Presets may choose matching colors on purpose; only random pairs are checked.
+          const fromPreset = Object.keys(mod.presets || {}).some((k) => mod.presets[k][f.key] === r[f.key] && mod.presets[k][b.key] === r[b.key]);
+          assert(fromPreset || r[f.key] !== r[b.key], mod.id + ': ' + f.key + ' == ' + b.key + ' (' + r[f.key] + ')');
+        }));
+      }
+    });
+  });
+
   test('rollParams works without presets', () => {
     assert(typeof PF.rollParams === 'function', 'PF.rollParams is not defined');
     const mod = PF.Effects.get('slitscan');
     const r = PF.rollParams(mod, defaultsFor(mod), seeded(3));
     mod.params.forEach((p) => assert(p.key in r, 'missing ' + p.key));
+  });
+
+  test('stablePalette holds across near-identical frames', () => {
+    assert(PF.grid && typeof PF.grid.stablePalette === 'function', 'PF.grid.stablePalette missing');
+    const c = doodle(64, 40).getContext('2d');
+    const a = c.getImageData(0, 0, 64, 40).data;
+    const b = new Uint8ClampedArray(a); for (let i = 0; i < b.length; i += 4 * 7) b[i] = Math.min(255, b[i] + 2);
+    const cache = {};
+    const p1 = PF.grid.stablePalette(cache, a, 8), p2 = PF.grid.stablePalette(cache, b, 8);
+    assert(p1 === p2, 'palette was recomputed for a near-identical frame');
+    const dark = new Uint8ClampedArray(a.length).fill(10);
+    assert(PF.grid.stablePalette(cache, dark, 8) !== p1, 'palette not refreshed for a new picture');
+    assert(PF.grid.stablePalette(cache, dark, 5).length <= 5, 'palette size change ignored');
   });
 
   // --- Every tool renders -----------------------------------------------------------------
@@ -106,7 +137,7 @@
   function openFrame(url, waitMs) {
     return new Promise((resolve) => {
       const f = document.createElement('iframe');
-      f.style.cssText = 'width:1200px;height:800px;position:absolute;left:-9999px';
+      f.style.cssText = 'width:1200px;height:800px;position:fixed;left:0;top:0;opacity:0.01;border:0';
       f.src = url;
       f.onload = () => setTimeout(() => resolve(f), waitMs);
       document.body.appendChild(f);

@@ -124,6 +124,24 @@ PF.grid = (function () {
     });
   }
 
+  /**
+   * palette(), but kept between video frames: only re-picked when the
+   * picture's mean color drifts, the size changes, or every 45 calls, so
+   * a moving clip doesn't flicker between palettes. `cache` is caller-owned.
+   */
+  function stablePalette(cache, data, k) {
+    let mr = 0, mg = 0, mb = 0;
+    for (let i = 0; i < data.length; i += 4) { mr += data[i]; mg += data[i + 1]; mb += data[i + 2]; }
+    const n = Math.max(1, data.length / 4), mean = [mr / n, mg / n, mb / n];
+    const sig = data.length + ':' + k;
+    const drift = cache.mean ? Math.abs(mean[0] - cache.mean[0]) + Math.abs(mean[1] - cache.mean[1]) + Math.abs(mean[2] - cache.mean[2]) : Infinity;
+    cache.calls = (cache.calls || 0) + 1;
+    if (cache.sig !== sig || drift > 3 || cache.calls % 45 === 0) {
+      cache.pal = palette(data, k); cache.sig = sig; cache.mean = mean;
+    }
+    return cache.pal;
+  }
+
   /** Index of the palette color nearest to r,g,b. */
   function nearest(pal, r, g, b) {
     let best = 0, bd = Infinity;
@@ -140,5 +158,5 @@ PF.grid = (function () {
     return 'rgb(' + Math.min(255, Math.round(c[0] * f)) + ',' + Math.min(255, Math.round(c[1] * f)) + ',' + Math.min(255, Math.round(c[2] * f)) + ')';
   };
 
-  return { pixels, luminance, blur, sample, sobel, noise, palette, nearest, rgb };
+  return { pixels, luminance, blur, sample, sobel, noise, palette, stablePalette, nearest, rgb };
 })();
