@@ -85,6 +85,7 @@ Every tool page shares one editor, built from the effect's settings schema:
 
 | Feature | How |
 |---|---|
+| **Live camera** | "Use camera" on any tool's start screen runs the effect on your webcam or phone camera live. The front camera is mirrored like a selfie view; **Flip** switches cameras. **Record** captures the effected feed (up to 60 s, with the song on PulseSync) until you press Stop. Switching tools keeps the camera on. The microphone is never opened. |
 | **Open anything** | Drag and drop, click to browse, paste from the clipboard (<kbd>Ctrl/⌘ V</kbd>), or drop a new file on the canvas to replace the current one |
 | **Sample doodle** | "Try the sample doodle" loads a built-in picture, so you can explore any tool without your own file |
 | **Before / after** | **Compare** (<kbd>S</kbd>) splits the canvas with a draggable divider. Hold <kbd>B</kbd> to peek at the original. Works on video while it plays. |
@@ -97,6 +98,8 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Share a link** | The link button copies a URL holding your exact settings. Opening it loads them. |
 | **Switch tools, keep your image** | The tool name in the top bar is a switcher, grouped like the home page. Your image comes along to the next tool. |
 | **Export** | PNG, JPG or WebP, or copy straight to the clipboard. Animated effects on stills can be recorded as a 6-second clip. Video exports with audio and shows recording progress. Clips are MP4 where the browser can record it, WebM otherwise; the menu says which. You can also save or copy the current video frame as a PNG. |
+| **GIF** | Video, animated stills and the live camera can also be saved as a looping GIF (10 fps, up to 400px, up to 10 s), encoded in the browser with one shared 256-color palette so colors don't shimmer between frames |
+| **Phone layout** | On a phone the toolbar packs into two rows and the picture sticks to the top of the screen while the settings scroll underneath, so you always see what a slider does |
 | **Soundtrack** | On tools that react to sound, add a song. It loops with the play button and is mixed into recorded clips. |
 | **Text** | Tools with words (Front Page) get plain text boxes, and every edit is undoable like any other setting |
 | **Auto light** | Runs before every effect. Dark or flat shots (night clips, dim-room selfies) are stretched to the full brightness range and their midtones lifted, so effects that work from brightness don't come out black or empty. Well-exposed photos pass through almost unchanged. Video re-measures every few frames and eases between values, so it never flickers. One slider at the top of the rail, remembered per device; 0 turns it off. |
@@ -151,6 +154,7 @@ pixelforge/
 │   │   ├── download.js           # Canvas/Blob → saved file helpers
 │   │   ├── history.js            # Generic undo/redo stack
 │   │   ├── sketch.js             # Roughen filter, sticky-note toasts, sample doodle, hand-drawn icons
+│   │   ├── gif.js                # Animated GIF encoder: global median-cut palette + LZW
 │   │   └── fx.js                 # Shared effect helpers: seeded RNG and hash, color ramps, cached pixel reads, frame history, AutoLight, tone stretch
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
@@ -233,6 +237,8 @@ A typical slider/select/color/toggle effect needs no changes to `studio-engine.j
 - **Brushwork, Sketch, Relief, Time Stack, Cells, ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** On a 1200 × 900 image, Brushwork takes about 170 ms per frame (thousands of seeded strokes, batched by color into a few hundred draw calls), Sketch and Relief about 100 ms (per-pixel edges and lighting), Time Stack about 90 ms and Cells about 70 ms. ASCII costs one `fillText()` per character cell, and Floyd–Steinberg is inherently sequential. All of them run, but may not hold a smooth frame rate on large clips.
 - **PulseSync's beat detection is an energy-based heuristic** on the bass band, not tempo tracking. It catches kicks and strong bass hits well, but can miss beats in music without a clear low end. Raise *Beat sensitivity* for those.
 - **Slit-Scan keeps up to 90 recent frames in memory, and Time Stack up to 120**, so at the 720px video cap they use roughly 100–150 MB while open.
+- **The camera needs HTTPS** (or `localhost`). Browsers refuse camera access on plain `http://` pages and on `file://`, so serve the site over HTTPS (GitHub Pages, Netlify and the others do this for you) to use it.
+- **GIFs are big and limited to 256 colors.** Grainy or noisy effects (Glitch, film grain, Brushwork) compress poorly: a 10-second clip can reach 5–8 MB. MP4 is far smaller if the destination accepts it.
 - **Auto light adds one pixel read per frame** (a few milliseconds at the 720px video cap). Set it to 0 if you want the raw source, or if an effect is already struggling for frame rate.
 - **MP4 audio is whatever the browser records.** Chrome may put Opus audio inside the MP4, which some phone galleries and older players won't play. If a clip plays silent somewhere, open it in a browser or VLC, or re-export from Safari, which records AAC.
 - **Front Page uses your system's fonts for non-Latin scripts.** Japanese, Korean, Russian, Arabic and Hindi copy render in whatever serif font your device has for that script, so the look varies between machines.

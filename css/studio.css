@@ -428,3 +428,59 @@ body { overflow: hidden; }
   .hud-info { display: none; }
   #export-label { font-size: var(--text-sm); }
 }
+
+/* --- Phone: picture stays in view while you adjust ------------------------------------
+   PROBLEM: stacked layout meant the toolbar took three rows and the picture
+   scrolled away as soon as you reached a slider, so you edited blind.
+   SOLUTION: two compact toolbar rows (title + export, then icon tools), and
+   once media is loaded the stage sticks to the top of the screen while the
+   settings scroll underneath it. */
+@media (max-width: 600px) {
+  .topbar { gap: var(--space-2) var(--space-1); padding: var(--space-2) var(--space-2) var(--space-2); }
+  .topbar-left { flex: 1 1 0; min-width: 0; gap: 0; }
+  .topbar-left .tool-switch { min-width: 0; max-width: 100%; font-size: var(--text-lg); }
+  .topbar-right { display: contents; }
+  .export-group { order: 2; flex: none; }
+  /* Row 2: the edit tools, with share/open tucked in at its right end. */
+  .topbar-tools { order: 3; flex: 1 1 calc(100% - 96px); gap: 2px; justify-content: flex-start; }
+  #btn-share, #btn-open { order: 4; }
+  .topbar .btn-icon, .topbar-tools .btn { min-width: 38px; min-height: 38px; padding: 6px; }
+  .tool-sep { display: none; }
+  #btn-export { padding-inline: 10px; }
+  #export-label { font-size: var(--text-sm); white-space: nowrap; }
+
+  .stage { position: sticky; top: 0; z-index: 10; height: 48svh; min-height: 300px; background: var(--paper); border-bottom: 2px solid var(--graphite); }
+  .stage:has(> .empty:not([hidden])) { position: relative; height: auto; min-height: 0; border-bottom: none; }
+  .stage:has(> .empty:not([hidden])) .empty { position: static; padding: var(--space-5) var(--space-4); }
+  .empty-tagline { font-size: var(--text-base); }
+  .dropzone { padding: var(--space-5) var(--space-4); }
+  .hud { transform: scale(0.85); transform-origin: left bottom; }
+  .rail { border-top: none; }
+}
+
+/* Touch screens: there is no drag-and-drop or keyboard paste to advertise. */
+@media (pointer: coarse) {
+  .empty-hint { display: none; }
+}
+
+/* Live camera bar: replaces the video timeline while the camera is on. */
+.livebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  background: var(--paper);
+}
+.live-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--pencil-faint);
+  box-shadow: 0 0 0 2px var(--graphite);
+}
+.livebar.is-recording .live-dot { background: var(--marker-red); animation: live-pulse 1.2s ease-in-out infinite; }
+.live-label { flex: 1 1 auto; font-variant-numeric: tabular-nums; }
+.livebar.is-recording .live-label { color: var(--marker-red); }
+@keyframes live-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .livebar.is-recording .live-dot { animation: none; } }
+#btn-camera svg { width: 20px; height: 20px; }
+#btn-export.is-recording { --box-bg: var(--marker-red); color: #fff; }

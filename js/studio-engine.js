@@ -168,10 +168,11 @@ PF.Studio = (function () {
               <p class="empty-tagline">${mod.tagline}</p>
               <div class="dropzone ink-box" id="dropzone" tabindex="0" role="button" aria-label="Open ${mediaWord}">
                 <span class="dz-icon">${ic('upload')}</span>
-                <span class="dz-title">Drop ${mediaWord} here</span>
-                <span class="dz-sub">or click to browse. Nothing is uploaded, it stays on this device.</span>
+                <span class="dz-title">${matchMedia('(pointer: coarse)').matches ? 'Tap to choose ' + mediaWord : 'Drop ' + mediaWord + ' here'}</span>
+                <span class="dz-sub">${matchMedia('(pointer: coarse)').matches ? 'From your photos or files.' : 'or click to browse.'} Nothing is uploaded, it stays on this device.</span>
               </div>
               <div class="empty-actions">
+                <button class="btn" id="btn-camera" hidden>${ic('camera')}<span>Use camera</span></button>
                 <button class="btn" id="btn-sample">Try the sample doodle</button>
                 <span class="empty-hint">or paste with <kbd>${mod1}</kbd> <kbd>V</kbd></span>
               </div>
@@ -224,6 +225,13 @@ PF.Studio = (function () {
           </div>
         </div>
 
+        <div class="livebar" id="livebar" hidden>
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="live-label" id="live-label" aria-live="polite">Live camera</span>
+          <button class="btn btn-ghost" id="btn-flip" title="Switch between front and back camera">${ic('swap')}<span>Flip</span></button>
+          <button class="btn btn-ghost" id="btn-cam-stop">Stop camera</button>
+        </div>
+
         <dialog class="shortcuts card" id="shortcuts">
           <h2>Keyboard shortcuts</h2>
           <dl>
@@ -261,6 +269,8 @@ PF.Studio = (function () {
       rTrimStart: q('#r-trim-start'), vTrimStart: q('#v-trim-start'),
       rTrimEnd: q('#r-trim-end'), vTrimEnd: q('#v-trim-end'),
       shortcuts: q('#shortcuts'),
+      btnCamera: q('#btn-camera'), livebar: q('#livebar'), liveLabel: q('#live-label'),
+      btnFlip: q('#btn-flip'), btnCamStop: q('#btn-cam-stop'),
       controlEls: {},
     };
   }
@@ -898,7 +908,8 @@ PF.Studio = (function () {
     function fileBase() { return 'pixelforge-' + mod.id; }
 
     function updateExportLabel() {
-      if (state.mediaType === 'video') refs.exportLabel.textContent = 'Export ' + videoExt().toUpperCase();
+      if (state.live) refs.exportLabel.textContent = 'Record ' + videoExt().toUpperCase();
+      else if (state.mediaType === 'video') refs.exportLabel.textContent = 'Export ' + videoExt().toUpperCase();
       else refs.exportLabel.textContent = 'Export ' + FORMATS[state.format].label;
     }
 
@@ -1030,10 +1041,206 @@ PF.Studio = (function () {
       updateExportLabel();
     }
 
+    // --- Live camera ------------------------------------------------------------------------
+    /*
+     * The camera feed is copied into its own canvas every frame (mirrored
+     * for the front camera, like a selfie preview), and that canvas becomes
+     * the source. Every effect, Auto light and Compare work on it as on any
+     * video. The microphone is never opened: routing it to the speakers
+     * would feed back, and PulseSync can follow a song instead.
+     */
+    const canCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && mod.accepts.includes('video');
+    refs.btnCamera.hidden = !canCamera;
+    const liveCanvas = document.createElement('canvas');
+    state.live = false; state.stream = null; state.facing = 'user'; state.mirror = true; state.liveRec = null;
+
+    function drawLive() {
+      const v = refs.video;
+      if (!v.videoWidth) return;
+      const c = liveCanvas.getContext('2d');
+      c.save();
+      if (state.mirror) { c.translate(liveCanvas.width, 0); c.scale(-1, 1); }
+      c.drawImage(v, 0, 0, liveCanvas.width, liveCanvas.height);
+      c.restore();
+    }
+
+    function stopCamera() {
+      if (state.liveRec) state.liveRec.stop();
+      if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+      if (state.live) {
+        refs.video.srcObject = null;
+        state.live = false;
+        refs.livebar.hidden = true;
+      }
+    }
+
+    async function startCamera(facing) {
+      // Phones can only hold one camera open: release the old one first.
+      if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
+        });
+      } catch (err) {
+        const blocked = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+        PF.sketch.toast(blocked
+          ? 'Camera access is blocked. Allow it in your browser’s site settings, then try again.'
+          : 'No camera found, or another app is using it.', { warn: true });
+        if (state.live) showEmpty();
+        return;
+      }
+      if (refs.video.src && refs.video.src.startsWith('blob:')) URL.revokeObjectURL(refs.video.src);
+      refs.video.removeAttribute('src');
+      refs.video.muted = true;
+      refs.video.playsInline = true;
+      refs.video.srcObject = stream;
+      if (!refs.video.videoWidth) await new Promise((r) => { refs.video.onloadedmetadata = r; });
+      await refs.video.play().catch(() => {});
+      let w = refs.video.videoWidth, h = refs.video.videoHeight;
+      if (Math.max(w, h) > MAX_VIDEO_DIM) {
+        const k = MAX_VIDEO_DIM / Math.max(w, h);
+        w = Math.round(w * k); h = Math.round(h * k);
+      }
+      const track = stream.getVideoTracks()[0];
+      const fm = track && track.getSettings ? track.getSettings().facingMode : undefined;
+      state.stream = stream;
+      state.facing = facing;
+      state.mirror = fm ? fm === 'user' : facing === 'user';
+      liveCanvas.width = w; liveCanvas.height = h;
+      refs.canvas.width = w; refs.canvas.height = h;
+      state.live = true;
+      state.mediaType = 'video';
+      state.source = liveCanvas;
+      drawLive();
+      refs.liveLabel.textContent = 'Live camera';
+      showWorkspace(state.mirror ? 'Front camera' : 'Camera');
+    }
+
+    function showEmpty() {
+      stopCamera();
+      state.source = null;
+      state.mediaType = null;
+      refs.empty.hidden = false;
+      refs.viewport.hidden = true;
+      refs.hud.hidden = true;
+      refs.timeline.hidden = true;
+      refs.livebar.hidden = true;
+      refs.btnSplit.disabled = true;
+      refs.btnExport.disabled = true;
+      refs.btnExportMenu.disabled = true;
+    }
+
+    function toggleLiveRecord() {
+      if (state.liveRec) { state.liveRec.stop(); return; }
+      if (!state.exportFeatureSupported) return;
+      const mimeType = pickSupportedMimeType();
+      const tracks = [...refs.canvas.captureStream(30).getVideoTracks()];
+      // A playing song (PulseSync) goes into the recording too.
+      let destNode = null;
+      if (state.music && !state.music.paused) {
+        ensureMusicNode();
+        destNode = state.audioCtx.createMediaStreamDestination();
+        state.gainNode.connect(destNode);
+        tracks.push(...destNode.stream.getAudioTracks());
+      }
+      const rec = new MediaRecorder(new MediaStream(tracks), { mimeType });
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const t0 = performance.now();
+      const timer = setInterval(() => {
+        const secs = (performance.now() - t0) / 1000;
+        refs.exportLabel.textContent = 'Stop ' + PF.dom.formatTime(secs);
+        refs.liveLabel.textContent = 'Recording ' + PF.dom.formatTime(secs) + ' / 1:00';
+        if (secs >= 60 && rec.state === 'recording') rec.stop();
+      }, 250);
+      rec.onstop = () => {
+        clearInterval(timer);
+        if (destNode) state.gainNode.disconnect(destNode);
+        state.liveRec = null;
+        refs.livebar.classList.remove('is-recording');
+        refs.btnExport.classList.remove('is-recording');
+        refs.btnExportMenu.disabled = false;
+        refs.liveLabel.textContent = state.live ? 'Live camera' : '';
+        updateExportLabel();
+        if (chunks.length) {
+          PF.download.blob(new Blob(chunks, { type: mimeType }), `${fileBase()}-camera.${videoExt()}`);
+          PF.sketch.toast('Saved ' + fileBase() + '-camera.' + videoExt());
+        }
+      };
+      rec.start(500);
+      state.liveRec = rec;
+      refs.livebar.classList.add('is-recording');
+      refs.btnExport.classList.add('is-recording');
+      refs.btnExportMenu.disabled = true;
+      refs.exportLabel.textContent = 'Stop 0:00';
+    }
+
+    refs.btnCamera.addEventListener('click', () => startCamera('user'));
+    refs.btnFlip.addEventListener('click', () => { if (!state.liveRec) startCamera(state.facing === 'user' ? 'environment' : 'user'); });
+    refs.btnCamStop.addEventListener('click', showEmpty);
+    window.addEventListener('pagehide', stopCamera);
+
+    // --- GIF ----------------------------------------------------------------------------------
+    /*
+     * GIF is the format every chat app and story plays, so clips can be
+     * saved as one too: capture the live canvas at 10 fps at up to 400px,
+     * then encode with PF.gif (one shared palette, see utils/gif.js).
+     * Video plays its trimmed range (up to 10 s); animated stills and the
+     * live camera record for a fixed time.
+     */
+    async function exportGif(seconds) {
+      if (state.exporting || !state.source) return;
+      state.exporting = true;
+      refs.btnExport.disabled = true;
+      refs.btnExportMenu.disabled = true;
+      // 10 fps at up to 400px keeps a 10-second clip under the size limits
+      // most chat apps put on GIFs, even for grainy footage.
+      const fps = 10;
+      const k = Math.min(1, 400 / Math.max(refs.canvas.width, refs.canvas.height));
+      const gw = Math.max(2, Math.round(refs.canvas.width * k)), gh = Math.max(2, Math.round(refs.canvas.height * k));
+      const small = document.createElement('canvas'); small.width = gw; small.height = gh;
+      const sctx = small.getContext('2d', { willReadFrequently: true });
+      sctx.imageSmoothingQuality = 'high';
+      const enc = PF.gif.encoder(gw, gh);
+      const fromVideo = state.mediaType === 'video' && !state.live;
+      let span = seconds;
+      if (fromVideo) {
+        span = Math.min(10, Math.max(0.2, state.trimEnd - state.trimStart));
+        refs.video.currentTime = state.trimStart;
+        await refs.video.play().catch(() => {});
+        setPlayIcon(true);
+      }
+      const frames = Math.max(2, Math.round(span * fps));
+      await new Promise((resolve) => {
+        let n = 0;
+        const timer = setInterval(() => {
+          sctx.drawImage(refs.canvas, 0, 0, gw, gh);
+          enc.add(sctx.getImageData(0, 0, gw, gh));
+          n++;
+          refs.exportLabel.textContent = `GIF frames ${Math.round((n / frames) * 100)}%`;
+          if (n >= frames || (fromVideo && (refs.video.ended || refs.video.currentTime >= state.trimEnd))) { clearInterval(timer); resolve(); }
+        }, 1000 / fps);
+      });
+      if (fromVideo) refs.video.pause();
+      try {
+        const blob = await enc.finish(Math.round(100 / fps), (p) => { refs.exportLabel.textContent = `Making GIF ${Math.round(p * 100)}%`; });
+        PF.download.blob(blob, `${fileBase()}.gif`);
+        PF.sketch.toast(`Saved ${fileBase()}.gif (${(blob.size / 1048576).toFixed(1)} MB)`);
+      } catch (err) {
+        PF.sketch.toast('Couldn’t make the GIF: ' + ((err && err.message) || 'unknown error'), { warn: true });
+      }
+      state.exporting = false;
+      refs.btnExport.disabled = false;
+      refs.btnExportMenu.disabled = false;
+      updateExportLabel();
+    }
+
     function doExport() {
       if (!state.source || refs.btnExport.disabled) return;
       closeExportMenu();
-      if (state.mediaType === 'video') exportVideo();
+      if (state.live) toggleLiveRecord();
+      else if (state.mediaType === 'video') exportVideo();
       else exportImage();
     }
     refs.btnExport.addEventListener('click', doExport);
@@ -1051,6 +1258,8 @@ PF.Studio = (function () {
         return b;
       };
       if (state.mediaType === 'video') {
+        if (state.live) item(ic('download') + '<span>Record 5 seconds as GIF</span>', () => { closeExportMenu(); exportGif(5); });
+        else item(ic('download') + '<span>Save as GIF (up to 10 s of the trim)</span>', () => { closeExportMenu(); exportGif(10); });
         item(ic('camera') + '<span>Save this frame as PNG</span>', () => { closeExportMenu(); saveFrame(); });
         if (canCopyImage) item(ic('copy') + '<span>Copy this frame</span>', () => { closeExportMenu(); copyImage(); });
         if (!state.exportFeatureSupported) {
@@ -1077,6 +1286,7 @@ PF.Studio = (function () {
             item(ic('camera') + `<span>Record ${secs} s with the song as ${ext}</span>`, () => { closeExportMenu(); recordClip(secs, true); });
           }
           item(ic('camera') + `<span>Record 6 seconds as ${ext}</span>`, () => { closeExportMenu(); recordClip(6, false); });
+          item(ic('download') + '<span>Record 4 seconds as GIF</span>', () => { closeExportMenu(); exportGif(4); });
         }
       }
     }
@@ -1113,6 +1323,7 @@ PF.Studio = (function () {
       const src = document.createElement('canvas');
       src.width = w; src.height = h;
       src.getContext('2d').drawImage(drawable, 0, 0, w, h);
+      stopCamera();
       if (!refs.video.paused) refs.video.pause();
       state.source = src;
       state.mediaType = 'image';
@@ -1123,6 +1334,7 @@ PF.Studio = (function () {
     async function loadVideo(file) {
       // Deliberately not revoking the old object URL until a new one
       // replaces it: a <video> keeps reading from src while it plays/seeks.
+      stopCamera();
       if (refs.video.src && refs.video.src.startsWith('blob:')) URL.revokeObjectURL(refs.video.src);
       refs.video.src = URL.createObjectURL(file);
       await new Promise((resolve, reject) => {
@@ -1153,7 +1365,8 @@ PF.Studio = (function () {
       refs.empty.hidden = true;
       refs.viewport.hidden = false;
       refs.hud.hidden = false;
-      refs.timeline.hidden = !isVideo;
+      refs.timeline.hidden = !isVideo || state.live;
+      refs.livebar.hidden = !state.live;
       refs.btnSplit.disabled = false;
       refs.btnExport.disabled = isVideo ? !state.exportFeatureSupported : false;
       refs.btnExportMenu.disabled = false;
@@ -1242,6 +1455,9 @@ PF.Studio = (function () {
      */
     refs.toolSwitch.addEventListener('change', () => {
       const next = refs.toolSwitch.value;
+      // A live camera reopens on the next tool (the browser remembers the
+      // permission for this site, so usually without asking again).
+      if (state.live) { try { sessionStorage.setItem('pf:camera', state.facing); } catch (e) { /* ignore */ } }
       if (state.mediaType === 'image' && state.source) {
         try {
           sessionStorage.setItem(HANDOFF_KEY, state.source.toDataURL('image/png'));
@@ -1253,6 +1469,9 @@ PF.Studio = (function () {
     });
 
     function pickUpHandoff() {
+      let cam = null;
+      try { cam = sessionStorage.getItem('pf:camera'); sessionStorage.removeItem('pf:camera'); } catch (e) { /* ignore */ }
+      if (cam && canCamera) { startCamera(cam); return; }
       let data = null;
       try { data = sessionStorage.getItem(HANDOFF_KEY); sessionStorage.removeItem(HANDOFF_KEY); } catch (e) { return; }
       if (!data || !mod.accepts.includes('image')) return;
@@ -1297,7 +1516,7 @@ PF.Studio = (function () {
       refs.btnPlay.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     }
     async function togglePlay() {
-      if (state.mediaType !== 'video' || state.exporting) return;
+      if (state.mediaType !== 'video' || state.exporting || state.live) return;
       ensureAudioGraph();
       if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
       refs.video.muted = false;
@@ -1367,10 +1586,11 @@ PF.Studio = (function () {
         analyseAudio(); // a song can drive beat-reactive effects on stills
         renderOnce(now); // the original is a still, so the split overlay needs no redraw
       } else if (state.mediaType === 'video') {
+        if (state.live) drawLive();
         analyseAudio();
         renderOnce(now);
         if (state.split || state.peek) drawOriginal();
-        updateScrubUI();
+        if (!state.live) updateScrubUI();
       }
       requestAnimationFrame(tick);
     }
