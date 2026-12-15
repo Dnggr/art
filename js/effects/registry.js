@@ -28,17 +28,17 @@ PF.Effects = {
   // ONE effect module (each tool page). The editor's tool switcher reads
   // this so it can list every tool without loading all the modules.
   NAMES: {
-    'halftone': 'Halftone',
+    'halftone': 'Riso Print',
     'sketch': 'Sketch',
     'brushwork': 'Brushwork',
     'contour': 'Contour',
-    'dither': 'Dither',
-    'ascii': 'ASCII',
+    'dither': 'Pocket LCD',
+    'ascii': 'Terminal',
     'spreadsheet': 'Spreadsheet',
     'frontpage': 'Front Page',
     'callouts': 'Callouts',
     'pointerfill': 'PointerFill',
-    'recolor': 'ReColor',
+    'recolor': 'Cyanotype',
     'glitch': 'VHS',
     'pixelsort': 'Pixel Sort',
     'gridsplit': 'Contact Sheet',
