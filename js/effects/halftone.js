@@ -46,24 +46,29 @@
     const angleRad = (params.angle * Math.PI) / 180;
     const cos = Math.cos(angleRad), sin = Math.sin(angleRad);
 
-    for (let gy = 0; gy < rows; gy++) {
-      for (let gx = 0; gx < cols; gx++) {
-        const i = (gy * cols + gx) * 4;
+    // PROBLEM: rotating an image-sized grid of dots around the center
+    // leaves the corners of the frame uncovered (the rotated grid no longer
+    // reaches them), which is very visible at angles like 15 or 45 degrees.
+    // SOLUTION: walk the lattice in ROTATED space over a square that spans
+    // the image's diagonal, map each lattice point back into image space,
+    // skip points that land outside the frame, and sample the downsampled
+    // image at wherever the dot actually lands. Full coverage at any angle.
+    const half = Math.ceil(Math.hypot(w, h) / 2 / cell) + 1;
+    const cxImg = w / 2, cyImg = h / 2;
+    for (let v = -half; v <= half; v++) {
+      for (let u = -half; u <= half; u++) {
+        const lx = u * cell, ly = v * cell;
+        const rx = lx * cos - ly * sin + cxImg;
+        const ry = lx * sin + ly * cos + cyImg;
+        if (rx < -cell / 2 || ry < -cell / 2 || rx > w + cell / 2 || ry > h + cell / 2) continue;
+
+        const sx = Math.min(cols - 1, Math.max(0, Math.floor(rx / cell)));
+        const sy = Math.min(rows - 1, Math.max(0, Math.floor(ry / cell)));
+        const i = (sy * cols + sx) * 4;
         const lum = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
         let darkness = 1 - lum;
         if (params.invert) darkness = 1 - darkness;
         if (darkness <= 0.02) continue; // skip near-empty cells: cheaper, and avoids dust-speck dots
-
-        // Rotate this cell's CENTER around the canvas center before placing
-        // it -- that's what produces halftone's signature angled dot
-        // lattice instead of a plain grid. (Known simplification: at large
-        // angles this can leave faint uncovered slivers in the extreme
-        // corners, since we don't pad the sampling grid beyond the image
-        // bounds -- an acceptable trade for keeping this simple and fast.)
-        const cx = gx * cell + cell / 2, cy = gy * cell + cell / 2;
-        const ox = cx - w / 2, oy = cy - h / 2;
-        const rx = ox * cos - oy * sin + w / 2;
-        const ry = ox * sin + oy * cos + h / 2;
 
         // sqrt so dot AREA scales linearly with darkness, not just radius
         // -- otherwise midtones read far too light.

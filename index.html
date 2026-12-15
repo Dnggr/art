@@ -1,21 +1,21 @@
 <!DOCTYPE html>
 <!--
-  index.html — PixelForge landing page.
+  index.html: PixelForge landing page.
   11 free, browser-only effect generators for photos and video. No sign-up,
-  no upload to a server: everything below runs on-device via the Canvas
-  API, so this can stay free to run forever (there's no per-user server
-  cost). See README.md for the full architecture writeup.
+  no upload to a server: everything runs on-device via the Canvas API.
+  Every thumbnail on this page, and the hero demo, is the REAL effect module
+  rendered live on a procedural doodle (see js/home.js). See README.md.
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PixelForge — Free browser-based effects for photo &amp; video</title>
-  <meta name="description" content="Eleven free, no-signup effect generators for photos and video — halftone, ASCII, dither, glitch, glass distortion, and more. Runs entirely in your browser." />
+  <title>PixelForge: a sketchbook of effects for photo &amp; video</title>
+  <meta name="description" content="Eleven free, no-signup effect tools for photos and video: halftone, ASCII, dither, glitch, glass, and more. Runs entirely in your browser." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/variables.css" />
   <link rel="stylesheet" href="css/base.css" />
@@ -25,147 +25,152 @@
 
   <header class="site-nav">
     <div class="container">
-      <a href="index.html" class="brand"><span class="brand-dot"></span> PIXELFORGE</a>
-      <nav>
-        <a href="#modules">Tools</a>
-        <a href="https://github.com/" target="_blank" rel="noopener">GitHub</a>
+      <a href="index.html" class="brand" aria-label="PixelForge home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M5.5 6.2c7-.6 14-.5 21 .2.6 6.6.5 13.2-.2 19.7-7 .6-14 .6-21-.1-.5-6.6-.5-13.2.2-19.8Z" fill="#ffe34a" stroke="#2e2d33" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="2.4" fill="#2e2d33"/><circle cx="20" cy="13" r="1.6" fill="#2e2d33"/><circle cx="12" cy="20.5" r="1.4" fill="#2e2d33"/><circle cx="20" cy="20" r="2.8" fill="#2f55d4"/></svg>
+        <span>PixelForge</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="#tools">Tools</a>
+        <a href="https://github.com/dnggr/art" target="_blank" rel="noopener">Source</a>
       </nav>
     </div>
   </header>
 
-  <main class="container">
-    <section class="hero">
-      <div>
-        <span class="hero-eyebrow">// 11 browser-based effect generators</span>
-        <h1>Automatic effects<br /><em>for photo &amp; video.</em></h1>
+  <main>
+    <section class="hero container">
+      <div class="hero-copy">
+        <h1>A sketchbook of effects for your photos and videos.</h1>
         <p class="lede">
-          Upload an image or clip, pick an effect, and PixelForge applies it live —
-          halftone, ASCII, dither, glitch, glass distortion, and more. No timeline
-          to learn, nothing rendered on a server.
+          Drop in a picture or a clip, pick an effect, and play with it live:
+          halftone print, ASCII art, dithering, glitches, warped glass and more.
+          Everything happens in your browser, so your files never leave your device.
         </p>
         <div class="hero-actions">
-          <a href="tools/glitch/index.html" class="btn btn-primary">Try Glitch</a>
-          <a href="#modules" class="btn">See all 11 tools</a>
+          <a href="#tools" class="btn btn-primary">Pick a tool</a>
+          <a href="tools/halftone/index.html" class="btn">Start with Halftone</a>
         </div>
-        <p class="hero-note"><strong>Free, forever.</strong> No account, no watermark — the live preview to the right is the actual Glitch module running on this page.</p>
+        <ul class="promises">
+          <li>Free, no account</li>
+          <li>No watermark</li>
+          <li>Images and video</li>
+        </ul>
       </div>
 
-      <div class="hero-demo">
-        <canvas id="hero-canvas" width="480" height="360" aria-hidden="true"></canvas>
-        <div class="hero-demo-strip">
-          <span class="rec-dot">LIVE PREVIEW</span>
-          <span>GLITCH MODULE</span>
+      <figure class="hero-demo">
+        <div class="demo-frame taped">
+          <canvas id="hero-canvas" width="960" height="720" aria-label="Live preview of the selected effect on a sample doodle" role="img"></canvas>
+        </div>
+        <figcaption>
+          <span class="demo-prompt">Try one on this doodle:</span>
+          <div class="demo-chips" role="radiogroup" aria-label="Effect shown in the preview" id="demo-chips"></div>
+        </figcaption>
+        <p class="margin-note" aria-hidden="true">
+          <svg viewBox="0 0 90 60" class="note-arrow"><path d="M84 8C62 6 30 14 16 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M8 34c3 4 6 8 8 12 4-3 9-5 13-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          the real tools, running live
+        </p>
+      </figure>
+    </section>
+
+    <section class="tools container" id="tools">
+      <div class="tools-head">
+        <h2>Pick a tool</h2>
+        <p>Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
+      </div>
+
+      <div class="tool-grid">
+        <a href="tools/halftone/index.html" class="tool-card card" data-effect="halftone">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>Halftone</h3>
+          <p>Angled print-shop dots sized by darkness. Circle, square or diamond.</p>
+        </a>
+        <a href="tools/ascii/index.html" class="tool-card card" data-effect="ascii">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>ASCII</h3>
+          <p>Live text art from images and video, in one ink or the source's own colors.</p>
+        </a>
+        <a href="tools/dither/index.html" class="tool-card card" data-effect="dither">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>Dither</h3>
+          <p>Bayer or Floyd–Steinberg dithering for crunchy, retro pixel noise.</p>
+        </a>
+        <a href="tools/recolor/index.html" class="tool-card card" data-effect="recolor">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>ReColor</h3>
+          <p>Two-color gradient maps, with an optional slow hue drift for video.</p>
+        </a>
+        <a href="tools/blocks/index.html" class="tool-card card" data-effect="blocks">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>Blocks</h3>
+          <p>Toy-brick mosaics with raised studs and bevelled edges.</p>
+        </a>
+        <a href="tools/pointerfill/index.html" class="tool-card card" data-effect="pointerfill">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>PointerFill</h3>
+          <p>Splits the picture into light and dark, then fills the light side with a tiled glyph.</p>
+        </a>
+        <a href="tools/blur-studio/index.html" class="tool-card card" data-effect="blur-studio">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>Blur Studio</h3>
+          <p>Linear, radial zoom and wavy blurs.</p>
+        </a>
+        <a href="tools/glitch/index.html" class="tool-card card" data-effect="glitch">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>Glitch</h3>
+          <p>Split color channels, grain, scanlines and corrupted blocks.</p>
+        </a>
+        <a href="tools/glass/index.html" class="tool-card card" data-effect="glass">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>Glass</h3>
+          <p>See the picture through a pane of rippled, textured glass.</p>
+        </a>
+        <a href="tools/droste/index.html" class="tool-card card" data-effect="droste">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>Droste</h3>
+          <p>A picture inside itself, inside itself again: a spinning zoom tunnel.</p>
+        </a>
+        <a href="tools/blobtrace/index.html" class="tool-card card" data-effect="blobtrace">
+          <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+          <h3>BlobTrace</h3>
+          <p>Finds high-contrast points and joins them into a tracking-style network.</p>
+        </a>
+        <div class="tool-card card is-soon" aria-disabled="true">
+          <div class="thumb thumb-soon" aria-hidden="true"><span>coming soon</span></div>
+          <h3>PulseSync</h3>
+          <p>Pulses and flashes timed to the beat of a video's own soundtrack.</p>
         </div>
       </div>
     </section>
 
-    <section class="modules" id="modules">
-      <div class="modules-heading">
-        <h2>Pick a tool</h2>
-        <span>11 MODULES</span>
-      </div>
-      <div class="module-grid">
-
-        <a href="tools/halftone/index.html" class="module-card card">
-          <span class="module-id">MOD.01 — HALFTONE</span>
-          <h3>Halftone</h3>
-          <p>Retro angled dot-matrix printing patterns. Circle, square, or diamond dots sized by darkness.</p>
-          <div class="module-tags"><span>dots</span><span>print</span><span>retro</span></div>
-        </a>
-
-        <a href="tools/ascii/index.html" class="module-card card">
-          <span class="module-id">MOD.02 — ASCII</span>
-          <h3>ASCII</h3>
-          <p>Live ASCII art from images and video. Pick a character set, mono ink or full source color.</p>
-          <div class="module-tags"><span>text</span><span>terminal</span><span>mono</span></div>
-        </a>
-
-        <a href="tools/dither/index.html" class="module-card card">
-          <span class="module-id">MOD.03 — DITHER</span>
-          <h3>Dither</h3>
-          <p>Ordered Bayer or Floyd-Steinberg error-diffusion dithering for retro pixel-art noise.</p>
-          <div class="module-tags"><span>retro</span><span>pixel-art</span><span>noise</span></div>
-        </a>
-
-        <a href="tools/recolor/index.html" class="module-card card">
-          <span class="module-id">MOD.04 — RECOLOR</span>
-          <h3>ReColor</h3>
-          <p>Duotone gradient-map recoloring, with an optional slow hue drift for video.</p>
-          <div class="module-tags"><span>duotone</span><span>poster</span><span>color</span></div>
-        </a>
-
-        <a href="tools/blocks/index.html" class="module-card card">
-          <span class="module-id">MOD.05 — BLOCKS</span>
-          <h3>Blocks</h3>
-          <p>Lego-like block mosaics with raised studs and beveled side shading.</p>
-          <div class="module-tags"><span>mosaic</span><span>blocks</span><span>3d</span></div>
-        </a>
-
-        <a href="tools/pointerfill/index.html" class="module-card card">
-          <span class="module-id">MOD.06 — POINTERFILL</span>
-          <h3>PointerFill</h3>
-          <p>Binarize the image, then fill the bright regions with a tiled glyph pattern.</p>
-          <div class="module-tags"><span>binarize</span><span>pattern</span><span>tile</span></div>
-        </a>
-
-        <a href="tools/blur-studio/index.html" class="module-card card">
-          <span class="module-id">MOD.07 — BLUR STUDIO</span>
-          <h3>Blur Studio</h3>
-          <p>Linear, radial zoom, and wave blur modes for images and video.</p>
-          <div class="module-tags"><span>blur</span><span>motion</span><span>wave</span></div>
-        </a>
-
-        <a href="tools/glitch/index.html" class="module-card card">
-          <span class="module-id">MOD.08 — GLITCH</span>
-          <h3>Glitch</h3>
-          <p>Channel-shift, grain, scanlines, and block corruption for a broken-signal look.</p>
-          <div class="module-tags"><span>glitch</span><span>crt</span><span>vhs</span></div>
-        </a>
-
-        <a href="tools/glass/index.html" class="module-card card">
-          <span class="module-id">MOD.09 — GLASS</span>
-          <h3>Glass</h3>
-          <p>View the image through a textured pane of distorted glass.</p>
-          <div class="module-tags"><span>refraction</span><span>distortion</span></div>
-        </a>
-
-        <a href="tools/droste/index.html" class="module-card card">
-          <span class="module-id">MOD.10 — DROSTE</span>
-          <h3>Droste</h3>
-          <p>Recursive picture-in-picture zoom tunnel — spinning, nested, infinite-looking.</p>
-          <div class="module-tags"><span>tunnel</span><span>recursive</span><span>spiral</span></div>
-        </a>
-
-        <a href="tools/blobtrace/index.html" class="module-card card">
-          <span class="module-id">MOD.11 — BLOBTRACE</span>
-          <h3>BlobTrace</h3>
-          <p>Detects high-contrast points and connects them into a tracking-style network overlay.</p>
-          <div class="module-tags"><span>tracking</span><span>network</span><span>nodes</span></div>
-        </a>
-
-        <div class="module-card card disabled">
-          <span class="module-badge">Soon</span>
-          <span class="module-id">MOD.12 — PULSESYNC</span>
-          <h3>PulseSync</h3>
-          <p>Beat-reactive pulse and flash effects driven by a video's own audio track. Needs its own real-time audio-analysis pipeline, so it's not in this release.</p>
-          <div class="module-tags"><span>audio</span><span>beat-sync</span></div>
-        </div>
-
-      </div>
+    <section class="notes container" aria-label="How PixelForge works">
+      <div class="note"><h3>Stays on your device</h3><p>Nothing is uploaded. Every effect runs on your own computer or phone.</p></div>
+      <div class="note"><h3>Change your mind freely</h3><p>Undo every tweak, compare before and after, and share a link to your exact settings.</p></div>
+      <div class="note"><h3>Video works too</h3><p>Trim a clip, preview it with the effect applied, and save it as WebM with its sound.</p></div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="container">
-      <span>PixelForge — MIT licensed, runs 100% client-side.</span>
-      <a href="https://github.com/" target="_blank" rel="noopener">Source on GitHub →</a>
+      <span>PixelForge is MIT licensed and runs entirely in your browser.</span>
+      <a href="https://github.com/dnggr/art" target="_blank" rel="noopener">Read the source</a>
     </div>
   </footer>
 
   <script src="js/utils/dom-utils.js"></script>
   <script src="js/utils/canvas-utils.js"></script>
+  <script src="js/utils/noise.js"></script>
+  <script src="js/utils/sketch.js"></script>
   <script src="js/effects/registry.js"></script>
+  <script src="js/effects/halftone.js"></script>
+  <script src="js/effects/ascii.js"></script>
+  <script src="js/effects/dither.js"></script>
+  <script src="js/effects/recolor.js"></script>
+  <script src="js/effects/blocks.js"></script>
+  <script src="js/effects/pointerfill.js"></script>
+  <script src="js/effects/blur-studio.js"></script>
   <script src="js/effects/glitch.js"></script>
+  <script src="js/effects/glass.js"></script>
+  <script src="js/effects/droste.js"></script>
+  <script src="js/effects/blobtrace.js"></script>
   <script src="js/home.js"></script>
 </body>
 </html>

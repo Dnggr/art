@@ -1,66 +1,83 @@
 /* =============================================================================
    base.css
-   Resets + shared primitives (buttons, inputs, sliders, cards) so every tool
-   page looks and behaves consistently without repeating styles per page.
+   Resets + shared sketchbook primitives (paper, inked buttons, hand-drawn
+   checkboxes, pencil sliders, tape) used by both the home page and every
+   tool page.
+
+   HOW THE "HAND-DRAWN" OUTLINE WORKS
+   PROBLEM: putting an SVG roughen filter on a whole button would also warp
+   its text and make it hard to read.
+   SOLUTION: the visible box (fill + ink outline + offset shadow) lives on a
+   ::before pseudo-element behind the content, and ONLY that pseudo-element
+   gets `filter: url(#pf-rough)`. The label stays crisp; the ink wobbles.
+   The filter itself is injected once per page by js/utils/sketch.js. If it
+   is missing (JS off, old browser), the asymmetric border-radius alone
+   still reads as hand-cut.
    ========================================================================= */
 
-* ,
+*,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
 html {
-  /* PROBLEM: browser default font-size can be user-overridden, which is
-     good for accessibility -- so we deliberately do NOT reset it to a fixed
-     px value. rem-based sizing below still respects the user's preference. */
+  /* Deliberately NOT forcing a px root size: rem sizing respects the
+     user's own browser font-size preference. */
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  background: var(--ink);
-  color: var(--paper);
+  color: var(--graphite);
   font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  font-size: var(--text-md);
+  line-height: 1.45;
+  background-color: var(--paper);
+  /* Graph paper: a fine 24px grid with a heavier rule every 5th line. */
+  background-image:
+    linear-gradient(var(--grid-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
 }
 
 h1, h2, h3, h4 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   margin: 0;
-  letter-spacing: -0.01em;
+  line-height: 1.1;
 }
 
-p {
-  margin: 0;
-  color: var(--mist);
-}
+p { margin: 0; color: var(--pencil); }
 
 a {
-  color: var(--signal-cyan);
-  text-decoration: none;
+  color: var(--ballpoint);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-style: wavy;
+  text-decoration-color: transparent;
+  transition: text-decoration-color var(--dur-fast) var(--ease-flat);
 }
-a:hover { text-decoration: underline; }
+a:hover { text-decoration-color: currentColor; }
 
 img, video, canvas { max-width: 100%; display: block; }
 
-/* --- Focus states -----------------------------------------------------------
-   Quality-floor requirement: every interactive element needs a visible
-   keyboard focus ring. We use a custom ring (not the default blue) so it
-   matches the palette, but we never remove it outright. */
+::selection { background: var(--highlighter); color: var(--graphite); }
+
+/* --- Focus -----------------------------------------------------------------------
+   Every interactive element keeps a visible keyboard focus ring: a dashed
+   ballpoint loop, like circling something on the page. Never removed. */
 :focus-visible {
-  outline: 2px solid var(--signal-cyan);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  outline: 2px dashed var(--ballpoint);
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 
-/* --- Reduced motion -----------------------------------------------------------
-   Quality-floor requirement: respect prefers-reduced-motion globally.
-   Individual scripts (home.js, glitch-fx.js) also check this flag in JS
-   before starting any requestAnimationFrame loop that is purely decorative. */
+/* --- Reduced motion ------------------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
@@ -70,9 +87,9 @@ img, video, canvas { max-width: 100%; display: block; }
   }
 }
 
-/* --- Layout utility ------------------------------------------------------------ */
+/* --- Layout utilities ---------------------------------------------------------------- */
 .container {
-  max-width: 1120px;
+  max-width: 1160px;
   margin: 0 auto;
   padding: 0 var(--space-5);
 }
@@ -85,158 +102,300 @@ img, video, canvas { max-width: 100%; display: block; }
   white-space: nowrap;
 }
 
-/* --- Buttons --------------------------------------------------------------------
-   Flat, small-radius, hardware-panel feel rather than soft SaaS buttons. */
+/* --- Inked box: the shared hand-drawn surface ----------------------------------------- */
+.ink-box,
+.btn,
+.card {
+  position: relative;
+  isolation: isolate;
+}
+.ink-box::before,
+.btn::before,
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--box-bg, var(--paper));
+  border: var(--ink-width) solid var(--box-ink, var(--graphite));
+  border-radius: var(--box-radius, var(--wobble-md));
+  box-shadow: var(--box-shadow, none);
+  filter: url(#pf-rough);
+  transition: box-shadow var(--dur-fast) var(--ease-flat), background var(--dur-fast) var(--ease-flat);
+}
+
+/* --- Buttons ------------------------------------------------------------------------------ */
 .btn {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
-  background: var(--panel-2);
-  color: var(--paper);
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-}
-.btn:hover { border-color: var(--signal-cyan); }
-.btn:active { transform: translateY(1px); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.btn-primary {
-  background: var(--signal-amber);
-  border-color: var(--signal-amber);
-  color: #1a1300;
-  font-weight: 600;
-}
-.btn-primary:hover { border-color: var(--signal-amber); filter: brightness(1.08); }
-
-.btn-icon {
-  padding: var(--space-2);
+  --box-bg: var(--paper);
+  --box-radius: var(--wobble-sm);
+  --box-shadow: var(--lift-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.btn-danger { border-color: var(--danger); color: var(--danger); }
-.btn-danger:hover { background: rgba(226, 85, 95, 0.12); }
-
-/* --- Form controls: labels, text inputs, color/range ---------------------------- */
-.field {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-2);
-  margin-bottom: var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1;
+  padding: 9px 16px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--graphite);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.btn:hover { --box-shadow: var(--lift); transform: translate(-1px, -1px) rotate(-0.4deg); text-decoration: none; }
+.btn:active { --box-shadow: 0 0 0 var(--graphite); transform: translate(2px, 2px); }
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  --box-ink: var(--pencil-faint);
+  --box-shadow: none;
+  color: var(--pencil-faint);
+  cursor: not-allowed;
+  transform: none;
 }
 
-.field-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
+/* The one primary action on any screen is "highlighted", literally. */
+.btn-primary { --box-bg: var(--highlighter); font-weight: 400; }
+.btn-primary:disabled { --box-bg: var(--paper-2); }
 
+/* Selected/active state for toggle-style buttons (split view, presets). */
+.btn.is-active,
+.btn[aria-pressed="true"] { --box-bg: var(--ballpoint-soft); --box-ink: var(--ballpoint); color: var(--ballpoint); }
+
+/* Quiet buttons: no box until hovered, for dense toolbars. */
+.btn-ghost { --box-ink: transparent; --box-shadow: none; --box-bg: transparent; }
+.btn-ghost:hover { --box-ink: var(--graphite); --box-bg: var(--paper); --box-shadow: var(--lift-sm); }
+
+.btn-icon { padding: 8px; min-width: 40px; min-height: 40px; }
+.btn-icon svg { width: 20px; height: 20px; }
+.btn svg { flex: 0 0 auto; width: 20px; height: 20px; }
+
+.btn-danger { --box-ink: var(--marker-red); color: var(--marker-red); }
+
+/* --- Form controls -------------------------------------------------------------------------- */
 label, .label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--mist);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  color: var(--graphite);
 }
 
 .readout {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--signal-cyan);
-  min-width: 34px;
-  text-align: right;
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  color: var(--ballpoint);
+  font-variant-numeric: tabular-nums;
 }
 
 input[type="text"],
 input[type="number"] {
   font-family: var(--font-body);
-  font-size: 13px;
-  background: var(--panel-2);
-  border: 1px solid var(--hairline);
-  color: var(--paper);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-md);
+  color: var(--graphite);
+  background: var(--paper);
+  border: 0;
+  border-bottom: 2px solid var(--graphite);
+  border-radius: 0;
+  padding: 2px 4px;
   width: 100%;
 }
-input[type="text"]:focus, input[type="number"]:focus { border-color: var(--signal-cyan); }
+input[type="text"]:focus,
+input[type="number"]:focus { outline: none; border-bottom-color: var(--ballpoint); background: var(--ballpoint-soft); }
 
+/* Color swatch: a blob of paint with an inked border. */
 input[type="color"] {
-  width: 36px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 36px;
+  padding: 3px;
+  border: 2px solid var(--graphite);
+  border-radius: var(--wobble-sm);
+  background: var(--paper);
   cursor: pointer;
 }
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch { border: 0; border-radius: var(--wobble-sm); }
+input[type="color"]::-moz-color-swatch { border: 0; border-radius: var(--wobble-sm); }
 
-/* Sliders styled like console faders rather than the default OS slider. */
+/* Slider: a pencil line with a highlighter fill up to the thumb.
+   --pct is kept in sync by the engine (PF.sketch.syncRange) so the fill
+   works in every browser, not just Firefox's ::-moz-range-progress. */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--panel-2);
-  outline: none;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --pct: 50%;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 2px solid var(--graphite);
+  border-radius: 6px 20px 8px 18px / 8px 4px 10px 6px;
+  background: linear-gradient(90deg, var(--highlighter) var(--pct), var(--paper) var(--pct));
+}
+input[type="range"]::-moz-range-track {
+  height: 8px;
+  border: 2px solid var(--graphite);
+  border-radius: 6px 20px 8px 18px / 8px 4px 10px 6px;
+  background: var(--paper);
+}
+input[type="range"]::-moz-range-progress {
+  height: 8px;
+  background: var(--highlighter);
+  border-radius: 6px 0 0 18px;
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  background: var(--signal-amber);
-  cursor: pointer;
-  border: none;
-  margin-top: -5px;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 2px solid var(--graphite);
+  border-radius: 48% 52% 45% 55% / 55% 45% 52% 48%;
+  background: var(--paper);
+  box-shadow: var(--lift-sm);
+  transition: transform var(--dur-fast) var(--ease);
 }
 input[type="range"]::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  background: var(--signal-amber);
-  cursor: pointer;
-  border: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--graphite);
+  border-radius: 48% 52% 45% 55% / 55% 45% 52% 48%;
+  background: var(--paper);
+  box-shadow: var(--lift-sm);
 }
-input[type="range"]::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--panel-2);
-}
+input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.12) rotate(-8deg); }
+input[type="range"]:focus-visible { outline-offset: 2px; }
 
 select {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  background: var(--panel-2);
-  color: var(--paper);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  color: var(--graphite);
+  padding: 6px 34px 7px 12px;
+  border: 2px solid var(--graphite);
+  border-radius: var(--wobble-sm);
+  background-color: var(--paper);
+  /* A hand-drawn caret. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%232e2d33' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.2c1.6 1.4 3.2 3 5.1 4.4 1.7-1.5 3.3-3 4.9-4.7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: pointer;
+  box-shadow: var(--lift-sm);
 }
 
-/* --- Card primitive, reused by home.css's module grid --------------------------- */
+/* Toggle: a hand-drawn tick box (sketchbooks have check boxes, not switches). */
+.toggle { position: relative; display: inline-block; width: 26px; height: 26px; flex: 0 0 auto; cursor: pointer; }
+.toggle input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+.toggle-track {
+  position: absolute; inset: 0;
+  border: 2px solid var(--graphite);
+  border-radius: 4px 7px 3px 6px / 6px 3px 7px 4px;
+  background: var(--paper);
+  box-shadow: var(--lift-sm);
+  transition: background var(--dur-fast) var(--ease-flat);
+}
+.toggle-track::after {
+  content: "";
+  position: absolute;
+  inset: -6px -8px -2px -2px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%232f55d4' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17.5c2.4 1.6 4.4 3.9 6.4 7.1C15.6 15.4 21.4 8.6 29 3.5'/%3E%3C/svg%3E") no-repeat center / contain;
+  opacity: 0;
+  transform: scale(0.6) rotate(-10deg);
+  transition: opacity var(--dur-fast) var(--ease-flat), transform var(--dur-med) var(--ease);
+}
+.toggle input:checked + .toggle-track { background: var(--ballpoint-soft); }
+.toggle input:checked + .toggle-track::after { opacity: 1; transform: none; }
+.toggle input:focus-visible + .toggle-track { outline: 2px dashed var(--ballpoint); outline-offset: 4px; }
+
+/* --- Card: a sheet of paper laid on the page ------------------------------------------------- */
 .card {
-  background: var(--panel);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
+  --box-bg: var(--paper);
+  --box-radius: var(--wobble-lg);
+  --box-shadow: var(--lift);
   padding: var(--space-5);
 }
 
-/* --- Checkerboard background: signals "transparent" in a canvas preview --------- */
+/* --- Masking tape: add .taped to anything stuck to the page ---------------------------------- */
+.taped { position: relative; }
+.taped::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 92px;
+  height: 24px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: var(--tape);
+  /* Torn ends: zig-zag edges on both short sides. */
+  clip-path: polygon(0 0, 100% 0, 96% 17%, 100% 33%, 96% 50%, 100% 67%, 96% 83%, 100% 100%, 0 100%, 4% 83%, 0 67%, 4% 50%, 0 33%, 4% 17%);
+  box-shadow: 0 1px 2px rgba(46, 45, 51, 0.12);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* --- Sticky-note toasts (PF.sketch.toast) ----------------------------------------------------- */
+.toast-stack {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  z-index: 1000;
+  pointer-events: none;
+}
+.toast {
+  max-width: 300px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--sticky);
+  color: var(--graphite);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  line-height: 1.3;
+  box-shadow: 2px 6px 14px -6px rgba(46, 45, 51, 0.45);
+  transform: rotate(var(--tilt, -1.5deg));
+  animation: toast-in var(--dur-med) var(--ease);
+  pointer-events: auto;
+}
+.toast.warn { background: #ffd1c9; }
+.toast.leaving { opacity: 0; transform: rotate(var(--tilt, -1.5deg)) translateY(8px); transition: all var(--dur-med) var(--ease-flat); }
+@keyframes toast-in {
+  from { opacity: 0; transform: rotate(4deg) translateY(16px) scale(0.96); }
+  to   { opacity: 1; transform: rotate(var(--tilt, -1.5deg)); }
+}
+
+/* --- Keyboard key cap, used in shortcut hints ---------------------------------------------- */
+kbd {
+  display: inline-block;
+  min-width: 24px;
+  padding: 0 6px;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 22px;
+  text-align: center;
+  border: 1.5px solid var(--graphite);
+  border-bottom-width: 3px;
+  border-radius: 5px 7px 5px 6px;
+  background: var(--paper);
+}
+
+/* --- Checkerboard: signals transparency under a canvas -------------------------------------- */
 .checkerboard {
+  background-color: #fff;
   background-image:
-    linear-gradient(45deg, #2a2c38 25%, transparent 25%),
-    linear-gradient(-45deg, #2a2c38 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #2a2c38 75%),
-    linear-gradient(-45deg, transparent 75%, #2a2c38 75%);
-  background-size: 20px 20px;
-  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
-  background-color: #232430;
+    linear-gradient(45deg, #ececea 25%, transparent 25%),
+    linear-gradient(-45deg, #ececea 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ececea 75%),
+    linear-gradient(-45deg, transparent 75%, #ececea 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }

@@ -1,52 +1,79 @@
 # PixelForge
 
-Eleven free, browser-based effect generators for photos and video. Upload an
-image or a clip, pick an effect, adjust a few sliders, export. No sign-up,
-no upload to a server, no watermark — every effect runs on-device with the
-Canvas, `MediaRecorder`, and Web Audio APIs already built into the browser.
-Because there's no backend doing the work, there's no per-user cost, which
-is what makes it realistic to give away for free.
+**A sketchbook of effects for your photos and videos.**
 
-Inspired by the general idea behind [artkit.cc](https://artkit.cc) — a kit
-of small, purpose-built creative tools (halftone, glitch, ASCII, blob
-tracking...) rather than one general-purpose editor. This is an
-independent, from-scratch implementation: its own name, design, and code.
-An earlier version of this project shipped a generic crop/adjust/trim
-editor instead — that's gone now, in favor of the effect generators below,
-which is what this kind of tool is actually supposed to be.
+Eleven free, browser-based effect tools. Drop in an image or a clip, pick an
+effect, tweak it live, export. No sign-up, no server upload, no watermark.
+Every effect runs on your own device using the Canvas, `MediaRecorder` and
+Web Audio APIs built into the browser. With no backend doing the work there
+is no per-user cost, so it can stay free.
 
-## The 11 modules
+It's inspired by the idea behind [artkit.cc](https://artkit.cc): a kit of
+small, single-purpose creative tools instead of one general-purpose editor.
+This is an independent, from-scratch implementation with its own name,
+design and code.
 
-| # | Module | What it does |
-|---|---|---|
-| 01 | **Halftone** | Angled dot-matrix print reproduction — circle/square/diamond dots sized by darkness |
-| 02 | **ASCII** | Live text-art rendering, mono ink or full source color, three character sets |
-| 03 | **Dither** | Ordered Bayer or Floyd–Steinberg error-diffusion dithering, optional pixel-art chunking |
-| 04 | **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
-| 05 | **Blocks** | Lego-style mosaic with beveled edges and raised studs |
-| 06 | **PointerFill** | Binarizes the image, fills the bright side with a tiled glyph pattern |
-| 07 | **Blur Studio** | Linear, radial-zoom, and wave blur modes |
-| 08 | **Glitch** | Channel-shift, film grain, scanlines, and datamosh-style block corruption |
-| 09 | **Glass** | Displaces pixels through a stable, seeded noise field for a glass-refraction look |
-| 10 | **Droste** | Recursive picture-in-picture zoom tunnel |
-| 11 | **BlobTrace** | Finds high-contrast points and connects them into a tracking-style network |
+## What's in the kit
 
-All 11 accept **both images and video**. Video effects re-render every
-frame live, and export to WebM (with audio) via `MediaRecorder` — see
-"Known limitations" below for what that trade-off costs you.
+| Tool | What it does |
+|---|---|
+| **Halftone** | Angled print-shop dot screen, with dots sized by darkness (circle, square or diamond). Covers the full frame at any screen angle. |
+| **ASCII** | Live text art in one ink or the source's own colors, with three character sets |
+| **Dither** | Ordered Bayer or Floyd–Steinberg error diffusion, with optional pixel-art chunking |
+| **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
+| **Blocks** | Toy-brick mosaic with bevelled edges and raised studs |
+| **PointerFill** | Binarizes the image, then fills the light side with a tiled glyph pattern |
+| **Blur Studio** | Linear, radial-zoom and wave blur modes |
+| **Glitch** | Channel shift, film grain, scanlines and datamosh-style block corruption |
+| **Glass** | Pushes pixels through a stable, seeded noise field for a rippled-glass look |
+| **Droste** | Recursive picture-in-picture zoom tunnel |
+| **BlobTrace** | Finds high-contrast points and joins them into a tracking-style network |
 
-**Not included yet: PulseSync** (audio beat-reactive pulse/flash effects,
-artkit's TriggerWave). It's marked "Soon" on the homepage rather than left
-out silently. The other 11 effects only need an image or video frame as
-input; PulseSync additionally needs a real-time audio-analysis pipeline
-(FFT-based beat detection) feeding a modulation value into a render loop,
-which is a genuinely separate subsystem rather than another drop-in effect
-module. It's a natural next module to add using the same architecture (see
-"Adding a new effect" below) — it just isn't rushed into this pass.
+All 11 accept **images and video**. Video re-renders every frame live and
+exports to WebM with its audio. **PulseSync** (beat-reactive pulses driven
+by a video's soundtrack) is marked "coming soon" on the home page. It needs
+a real-time audio-analysis pipeline (FFT beat detection feeding a modulation
+value into the render loop), which is a separate subsystem rather than
+another drop-in effect.
+
+## The editor
+
+Every tool page shares one editor, built from the effect's settings schema:
+
+| Feature | How |
+|---|---|
+| **Open anything** | Drag and drop, click to browse, paste from the clipboard (<kbd>Ctrl/⌘ V</kbd>), or drop a new file on the canvas to replace the current one |
+| **Sample doodle** | "Try the sample doodle" loads a built-in picture, so you can explore any tool without your own file |
+| **Before / after** | **Compare** (<kbd>S</kbd>) splits the canvas with a draggable divider. Hold <kbd>B</kbd> to peek at the original. Works on video while it plays. |
+| **Zoom and pan** | Scroll or pinch to zoom around the cursor, drag to pan, <kbd>F</kbd> to fit, <kbd>1</kbd> for actual pixels. Pixel-exact rendering kicks in at 200% and above. |
+| **Undo / redo** | Every settings change is one undoable step (<kbd>Ctrl/⌘ Z</kbd>, <kbd>Ctrl/⌘ Shift Z</kbd>). A slider drag counts as one step, not hundreds. |
+| **Randomize** | <kbd>R</kbd> rolls new settings. Values lean toward the defaults and colors come in readable ink/paper pairs, so a roll rarely looks broken. |
+| **Presets** | One-click starting points. The active preset is highlighted, and stays highlighted until you change a setting. |
+| **Precise values** | Click any slider's number to type an exact value. Double-click a control's label to reset just that control. |
+| **Remembered settings** | Each tool remembers your last settings on this device (`localStorage`) |
+| **Share a link** | The link button copies a URL holding your exact settings. Opening it loads them. |
+| **Switch tools, keep your image** | The tool name in the top bar is a switcher. Your image comes along to the next tool. |
+| **Export** | PNG, JPG or WebP, or copy straight to the clipboard. Video exports WebM with audio and shows recording progress. You can also save or copy the current video frame as a PNG. |
+| **Trim video** | Playhead plus trim in/out sliders. Only the trimmed range loops and exports. |
+| **Shortcuts** | Press <kbd>?</kbd> for the full list |
+
+## Design: a sketchbook, not a dashboard
+
+These are image-making tools, so the UI borrows from where images start: an
+artist's sketchbook.
+
+- **Paper:** bright graph paper for the desk, a ruled notebook page with a red margin rule for the settings rail.
+- **Ink:** every outline is drawn in graphite with a hand-cut, asymmetric radius, then roughened by an SVG turbulence filter (`#pf-rough`). The filter is applied to a `::before` layer behind each control, so outlines wobble while text stays crisp.
+- **Stationery as meaning:** the highlighter marks the one primary action (Export) and slider fills. Ballpoint blue marks focus, selection and values. Marker red is for warnings. Masking tape holds your picture to the page. Toasts are sticky notes.
+- **Type:** [Kalam](https://fonts.google.com/specimen/Kalam) for headings and notes, [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) for every control, two handwriting faces chosen for legibility first.
+- **Live proof:** every thumbnail on the home page, and the hero demo, is the real effect module rendering a doodle in your browser, not a static screenshot.
+- **Quality floor:** visible keyboard focus everywhere (a dashed ballpoint loop), `prefers-reduced-motion` respected, sliders and checkboxes fully keyboard operable, and a responsive layout down to phone width.
+
+All design tokens live in `css/variables.css`, so you can re-theme the whole app by editing that one file.
 
 ## Quick start
 
-No build step. Open `index.html` directly, or serve the folder:
+There's no build step. Open `index.html` directly, or serve the folder:
 
 ```bash
 npx serve .
@@ -54,46 +81,37 @@ npx serve .
 python3 -m http.server 8000
 ```
 
-Deploy for free on GitHub Pages, Netlify, Vercel, or Cloudflare Pages —
-it's a static site, drag-and-drop or connect-the-repo is all any of them need.
+To deploy for free, use GitHub Pages, Netlify, Vercel or Cloudflare Pages.
+It's a static site, so either drag and drop the folder or connect the repo.
 
 ## Architecture: one engine, many effect modules
 
-Instead of one hand-written HTML+JS page per tool (11 nearly-identical
-copies of "upload zone, sliders, canvas, export"), every tool page is a
-~15-line shell that loads a shared engine plus one effect module:
+Every tool page is a ~30-line shell that loads a shared engine plus one
+effect module:
 
 ```
 pixelforge/
-├── index.html                    # Gallery — 11 module cards + a live Glitch demo in the hero
+├── index.html                    # Home: live hero demo + tool cards with live thumbnails
 ├── css/
-│   ├── variables.css             # Design tokens
-│   ├── base.css                  # Resets + shared components (buttons, toggles, sliders)
-│   ├── home.css                  # Landing page
-│   └── studio.css                # Shared tool-page shell (transport bar, stage, rail, timeline)
+│   ├── variables.css             # Design tokens (paper, ink, stationery accents, type scale)
+│   ├── base.css                  # Resets + sketchbook primitives (inked buttons, sliders, tick boxes, tape, toasts)
+│   ├── home.css                  # Home page
+│   └── studio.css                # Editor shell (top bar, stage, split view, HUD, rail, timeline)
 ├── js/
 │   ├── utils/
 │   │   ├── dom-utils.js          # $ helpers, drag-and-drop wiring, rAF throttle
 │   │   ├── canvas-utils.js       # Image loading, scratch-canvas caching, clampInt
 │   │   ├── noise.js              # Seeded PRNG + smooth value-noise field (used by Glass)
-│   │   └── download.js           # Canvas/Blob → saved file helpers
+│   │   ├── download.js           # Canvas/Blob → saved file helpers
+│   │   ├── history.js            # Generic undo/redo stack
+│   │   └── sketch.js             # Roughen filter, sticky-note toasts, sample doodle, hand-drawn icons
 │   ├── effects/
-│   │   ├── registry.js           # PF.Effects.register()/.get() + the MOD.XX display order
-│   │   ├── halftone.js
-│   │   ├── ascii.js
-│   │   ├── dither.js
-│   │   ├── recolor.js
-│   │   ├── blocks.js
-│   │   ├── pointerfill.js
-│   │   ├── blur-studio.js
-│   │   ├── glitch.js
-│   │   ├── glass.js
-│   │   ├── droste.js
-│   │   └── blobtrace.js
-│   ├── studio-engine.js          # THE shared engine — upload, param rail, render loop, export
-│   └── home.js                   # Hero canvas (calls the real glitch.js apply(), not a copy)
+│   │   ├── registry.js           # PF.Effects.register()/.get(), display order, tool names
+│   │   └── <effect>.js           # One file per effect (11 total)
+│   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, export
+│   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
-    └── <effect-id>/index.html    # ~15 lines: load engine + one effect module, call mount()
+    └── <effect-id>/index.html    # Loads the engine + one effect module, calls mount()
 ```
 
 Every effect module registers itself with a small schema:
@@ -113,65 +131,49 @@ PF.Effects.register({
   ],
   presets: { newsprint: { cellSize: 8, shape: 'circle', /* ... */ } },
   apply(ctx, source, w, h, params, timeMs) {
-    // draw the effect onto ctx, reading from `source` (a <canvas> for
+    // Draw the effect onto ctx, reading from `source` (a <canvas> for
     // images, the live <video> element for video) at size w×h.
   },
 });
 ```
 
-`studio-engine.js` reads that schema and builds everything: the upload
-zone, one rail control per param (range/select/toggle/color), the preset
-row, the live preview loop (event-driven for images, a continuous
-`requestAnimationFrame` loop for video so param changes never need to
-explicitly trigger a redraw), the trim timeline, and WebM export.
+`studio-engine.js` reads that schema and builds the whole editor. Range
+params become sliders with a typeable value. Selects with four or fewer
+options become one-click chips, and longer ones become dropdowns. Toggles
+become tick boxes. Two consecutive colors sit side by side as a swatch pair.
+Undo, randomize, share links, remembered settings and the tool switcher all
+work off the same schema, so a new effect gets every feature for free.
 
-Every file still has header comments on its role and inline
-`PROBLEM:`/`SOLUTION:` notes at the genuinely tricky parts — the video
-export audio graph, why pixelation/halftone downscale-then-upscale instead
-of looping pixels, why Glass pre-expands its noise field instead of
-sampling it per-pixel, why BlobTrace's point-selection is a deliberately
-simplified stand-in for real blob detection, and so on.
+Rendering is event-driven for images (one coalesced redraw per animation
+frame when a setting changes) and one continuous `requestAnimationFrame`
+loop for video, so settings never need to trigger a redraw explicitly.
+
+Files carry header comments on their role, plus inline `PROBLEM:` /
+`SOLUTION:` notes at the tricky parts. Those cover the video-export audio
+graph, carrying an image between tool pages through `sessionStorage`, why
+the roughen filter sits on a pseudo-element, why Halftone walks its lattice
+in rotated space, why Glass pre-expands its noise field, and why BlobTrace's
+point selection is a deliberately simplified stand-in for real blob
+detection.
 
 ## Adding a new effect
 
-This is now the entire process:
-
 1. Create `js/effects/your-effect.js`. Write one `apply(ctx, source, w, h, params, timeMs)` function and call `PF.Effects.register({...})` with your param schema.
-2. Create `tools/your-effect/index.html` — copy any existing tool page and change the effect id and `<title>` (two lines).
-3. Add `'your-effect'` to the `ORDER` array in `js/effects/registry.js`.
-4. Add a `.module-card` to `index.html`'s gallery grid.
+2. Create `tools/your-effect/index.html`: copy any existing tool page and change the effect script and the `mount()` id.
+3. Add `'your-effect'` to `ORDER`, and its display name to `NAMES`, in `js/effects/registry.js`.
+4. On the home page, add a `.tool-card` with `data-effect="your-effect"` to the grid in `index.html` and a `<script>` tag for the module. Its thumbnail renders itself.
 
-No changes to `studio-engine.js` required for a typical slider/select/color/toggle effect.
+A typical slider/select/color/toggle effect needs no changes to `studio-engine.js`.
 
 ## Known limitations
 
-- **Video export re-encodes to WebM (VP8/VP9 + Opus)**, not a lossless cut
-  of the original file — there's no server-side `ffmpeg` here, so trimming
-  works by re-recording the trimmed playback range live via
-  `MediaRecorder`. Very old browsers (older Safari especially) may not
-  support in-browser video export at all; affected tools detect this and
-  disable Export with an explanation instead of failing silently.
-- **Working resolution is capped** (1800px longest side for images, 720px
-  for video) to keep live preview smooth, especially for the per-pixel
-  effects (Glitch, Glass, ReColor, Dither) and the effects that redraw
-  every grid cell individually (Halftone, ASCII, Blocks). Exports come
-  from that working resolution.
-- **ASCII and Floyd–Steinberg Dither are the two heaviest effects on
-  video** — ASCII because each character cell costs one `fillText()` call,
-  Floyd–Steinberg because error diffusion is inherently sequential
-  (each pixel depends on the one before it, so it can't be parallelized
-  the way the rest of these effects can). Both still run, but may not
-  hold a smooth live framerate on longer or larger clips.
-- **BlobTrace is not real computer-vision blob detection** (no SIFT,
-  optical flow, or similar) — it's a lightweight, honest approximation
-  (coarse-grid local-contrast scoring + greedy point selection), chosen
-  specifically because it's cheap enough to rerun on every video frame.
-  See the comments in `effects/blobtrace.js` for the actual algorithm.
-- **No EXIF orientation parsing** for photo uploads — most phones already
-  bake orientation into the pixels on export/share, so this mostly affects
-  raw camera-roll originals viewed sideways.
+- **Video export re-encodes to WebM (VP8/VP9 + Opus)**, not a lossless cut of the original. With no server-side `ffmpeg`, trimming works by re-recording the trimmed range live via `MediaRecorder`, so export takes as long as the clip plays. Browsers without in-browser recording (older Safari especially) get WebM export disabled with an explanation, and can still save frames as PNG.
+- **Working resolution is capped** at 1800px on the longest side for images and 720px for video, to keep the live preview smooth. Exports come from that working resolution.
+- **ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** ASCII costs one `fillText()` per character cell. Floyd–Steinberg is inherently sequential, because each pixel depends on the one before it. Both run, but may not hold a smooth frame rate on long or large clips.
+- **The tool switcher carries images, not videos.** A video's object URL dies with the page, so after switching you'll need to reopen the clip. Very large images that exceed the browser's `sessionStorage` quota fall back to a high-quality JPEG handoff, or aren't carried over at all.
+- **BlobTrace is not real computer-vision blob detection** (no SIFT, optical flow or similar). It's a lightweight approximation (coarse-grid local-contrast scoring plus greedy point selection), chosen because it's cheap enough to rerun on every video frame. See `effects/blobtrace.js`.
+- **The hand-drawn outlines rely on SVG filters on CSS pseudo-elements.** Where a browser doesn't apply them, you still get the asymmetric hand-cut corners, just without the wobble.
 
 ## License
 
-MIT — see `LICENSE`. Use it, fork it, sell hosting for it, whatever's
-useful to you.
+MIT. See `LICENSE`. Use it, fork it, sell hosting for it, whatever's useful to you.

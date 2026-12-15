@@ -1,40 +1,61 @@
 /* =============================================================================
    variables.css
-   Single source of truth for the visual language: an "instrument panel"
-   aesthetic (deep ink background, amber + cyan signal colors, mono readouts)
-   that ties back to what the tools actually do: scanlines, signal glitches,
-   channel shifts. Every other stylesheet should read colors/spacing/type
-   from here instead of hard-coding values, so the whole app can be re-themed
-   by editing this one file.
+   Single source of truth for the "sketchbook" visual language: graph-paper
+   pages, graphite ink, a highlighter for the one primary action, a ballpoint
+   blue for focus/selection, and masking tape holding things to the page.
+   The tools are image-making tools, so the UI borrows from the place images
+   start: an artist's sketchbook, not a dashboard.
+
+   Every other stylesheet reads colors/spacing/type from here, so the whole
+   app can be re-themed by editing this one file.
    ========================================================================= */
 
 :root {
-  /* --- Color: surfaces ------------------------------------------------- */
-  --ink: #121319;        /* page background */
-  --panel: #1b1d27;       /* raised surface: cards, control rail, nav */
-  --panel-2: #22242f;     /* inputs, wells, anything "inside" a panel */
-  --hairline: #2b2e3b;    /* borders / dividers, kept subtle on purpose */
+  /* --- Color: paper -------------------------------------------------------- */
+  --paper: #fcfcf7;          /* page background: bright bond paper, not cream */
+  --paper-2: #f3f4ee;        /* recessed paper: wells, inputs, the desk under the canvas */
+  --paper-3: #e9eae2;        /* deeper recess: slider tracks, pressed states */
+  --grid: #d9e6f0;           /* pale blue graph-paper rules */
+  --grid-strong: #bfd3e2;    /* every 5th rule, like real engineering paper */
+  --margin-line: #f2b8b3;    /* the red margin rule on a notebook page */
 
-  /* --- Color: text -------------------------------------------------------- */
-  --paper: #edeff6;       /* primary text, slightly warm off-white */
-  --mist: #8a8fa3;        /* secondary / muted text, captions, hints */
+  /* --- Color: ink ---------------------------------------------------------- */
+  --graphite: #2e2d33;       /* primary text + every inked outline */
+  --pencil: #76747f;         /* secondary text, captions, hints */
+  --pencil-faint: #b4b2bb;   /* disabled, placeholder */
 
-  /* --- Color: signal accents ----------------------------------------------
-     Two accents instead of one, echoing the analog/digital pairing in the
-     tools themselves: amber = warm CRT-phosphor / primary action / record,
-     cyan = cool digital readout / selection / focus / links. */
-  --signal-amber: #f2a93c;
-  --signal-amber-dim: #7a5a29;
-  --signal-cyan: #4fd8c4;
-  --signal-cyan-dim: #26514c;
-  --danger: #e2555f;
+  /* --- Color: accents -------------------------------------------------------
+     Each accent maps to one real stationery item and one job:
+       highlighter = the primary action (Export) and "active" fills
+       ballpoint   = focus rings, links, selection, readouts
+       marker red  = destructive / recording / errors
+       tape        = things stuck to the page (canvas, cards, toasts) */
+  --highlighter: #ffe34a;
+  --highlighter-soft: #fff3a6;
+  --ballpoint: #2f55d4;
+  --ballpoint-soft: #dfe6fb;
+  --marker-red: #e5483b;
+  --tape: rgba(232, 217, 168, 0.82);
+  --sticky: #fff59a;
 
-  /* --- Type ---------------------------------------------------------------- */
-  --font-display: 'Space Grotesk', 'Segoe UI', sans-serif;
-  --font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Consolas', monospace;
+  /* --- Type ------------------------------------------------------------------
+     Two handwriting families, chosen for legibility first:
+       Kalam: headings, titles, margin annotations (a felt-tip hand)
+       Patrick Hand: every control label, button and paragraph (a neat print hand) */
+  --font-display: 'Kalam', 'Comic Neue', 'Segoe Print', cursive;
+  --font-body: 'Patrick Hand', 'Comic Neue', 'Segoe Print', cursive;
 
-  /* --- Spacing scale (multiples of 4px) ------------------------------------ */
+  /* Type scale (perfect fourth, 1.333) anchored on a 17px body:
+     handwriting faces run small, so the base is a notch above 16px. */
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-md: 17px;
+  --text-lg: 22px;
+  --text-xl: 30px;
+  --text-2xl: 40px;
+  --text-3xl: clamp(40px, 6vw, 64px);
+
+  /* --- Spacing scale (multiples of 4px) ---------------------------------------- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -44,17 +65,27 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  /* --- Radius: small and hardware-like, never bubbly ------------------------ */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  /* --- Shape: hand-cut corners -------------------------------------------------
+     Asymmetric radii read as "drawn with a marker" instead of "rounded rect".
+     Combined with the SVG roughen filter (see js/utils/sketch.js), outlines
+     wobble like real ink. Bigger shapes get bigger, lazier curves. */
+  --wobble-sm: 255px 12px 225px 12px / 12px 225px 12px 255px;
+  --wobble-md: 20px 225px 15px 255px / 255px 15px 225px 20px;
+  --wobble-lg: 6px 200px 8px 180px / 180px 8px 200px 6px;
+  --ink-width: 2px;
 
-  /* --- Motion --------------------------------------------------------------- */
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Offset "drop shadow" of solid graphite, like a second pencil stroke. */
+  --lift: 3px 3px 0 var(--graphite);
+  --lift-sm: 2px 2px 0 var(--graphite);
+  --paper-shadow: 0 1px 0 rgba(46, 45, 51, 0.06), 0 10px 24px -12px rgba(46, 45, 51, 0.35);
+
+  /* --- Motion --------------------------------------------------------------------- */
+  --ease: cubic-bezier(0.3, 0.7, 0.4, 1.3); /* a slight overshoot, like a pen flick */
+  --ease-flat: cubic-bezier(0.4, 0, 0.2, 1);
   --dur-fast: 120ms;
-  --dur-med: 240ms;
+  --dur-med: 220ms;
 
-  /* --- Layout ----------------------------------------------------------------- */
-  --control-rail-width: 300px;
-  --topbar-height: 56px;
+  /* --- Layout ------------------------------------------------------------------------ */
+  --control-rail-width: 320px;
+  --topbar-height: 60px;
 }

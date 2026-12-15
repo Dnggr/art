@@ -24,6 +24,15 @@ PF.Effects = {
     'pointerfill', 'blur-studio', 'glitch', 'glass', 'droste', 'blobtrace',
   ],
 
+  // Display names for every tool, available even on pages that only load
+  // ONE effect module (each tool page). The editor's tool switcher reads
+  // this so it can list every tool without loading all 11 modules.
+  NAMES: {
+    halftone: 'Halftone', ascii: 'ASCII', dither: 'Dither', recolor: 'ReColor',
+    blocks: 'Blocks', pointerfill: 'PointerFill', 'blur-studio': 'Blur Studio',
+    glitch: 'Glitch', glass: 'Glass', droste: 'Droste', blobtrace: 'BlobTrace',
+  },
+
   /**
    * @param {{
    *   id: string,

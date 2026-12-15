@@ -1,91 +1,112 @@
 /**
  * home.js
- * Powers the "LIVE PREVIEW" canvas in the hero. Draws a small procedural
- * scene once (no external image needed), then calls the REAL, registered
- * Glitch module's apply() on it every frame -- the same function the
- * Glitch tool page itself calls. This is deliberate: rather than a
- * separate hand-copied "looks kind of like glitch" animation, the
- * homepage runs the actual production code, so it can never visually
- * drift out of sync with what the tool really does.
+ * Two things on the landing page, both running the REAL registered effect
+ * modules (the same apply() functions the tool pages call), never a
+ * look-alike copy that could drift out of sync:
  *
- * Bonus: glitch.js already draws its own film grain and block-corruption
- * randomness fresh on every call (see effects/glitch.js), so simply
- * calling apply() once per animation frame is all that's needed for the
- * demo to look alive -- no extra hero-specific animation logic required.
+ *   1. The hero demo: a hand-drawn doodle with a row of effect chips.
+ *      Picking a chip re-renders the doodle through that effect. Glitch is
+ *      time-based, so it animates; the rest render once per pick.
+ *   2. Every tool card's thumbnail: rendered once, lazily, as each card
+ *      scrolls into view.
  */
 (function () {
-  const canvas = PF.dom.qs('#hero-canvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const W = canvas.width;
-  const H = canvas.height;
-
-  // Base scene, drawn once onto an offscreen canvas -- this is the "clean"
-  // frame that glitch.js's apply() reads from every time, so effects never
-  // compound on top of a previous frame's own output.
-  const base = document.createElement('canvas');
-  base.width = W;
-  base.height = H;
-  drawScene(base.getContext('2d'), W, H);
-
-  function drawScene(c, w, h) {
-    const grad = c.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#2c1f45');
-    grad.addColorStop(0.55, '#7a3a52');
-    grad.addColorStop(1, '#f2a93c');
-    c.fillStyle = grad;
-    c.fillRect(0, 0, w, h);
-
-    c.fillStyle = 'rgba(237, 239, 246, 0.92)';
-    c.beginPath();
-    c.arc(w * 0.68, h * 0.38, h * 0.16, 0, Math.PI * 2);
-    c.fill();
-
-    c.fillStyle = '#14151d';
-    c.beginPath();
-    c.moveTo(0, h * 0.7);
-    c.lineTo(w * 0.2, h * 0.5);
-    c.lineTo(w * 0.38, h * 0.68);
-    c.lineTo(w * 0.55, h * 0.42);
-    c.lineTo(w * 0.75, h * 0.66);
-    c.lineTo(w, h * 0.55);
-    c.lineTo(w, h);
-    c.lineTo(0, h);
-    c.closePath();
-    c.fill();
-
-    c.strokeStyle = 'rgba(79, 216, 196, 0.35)';
-    c.lineWidth = 1;
-    for (let y = h * 0.72; y < h; y += 10) {
-      c.beginPath();
-      c.moveTo(0, y);
-      c.lineTo(w, y);
-      c.stroke();
-    }
-  }
-
-  const glitchMod = PF.Effects && PF.Effects.get('glitch');
-  const heroParams = { shift: 5, grain: 14, scanlineOpacity: 20, scanlineSpacing: 3, blockCorruption: 3, blockSize: 26 };
-
-  // Quality-floor requirement: this animation is purely decorative, so
-  // reduced-motion users get exactly one (still slightly glitched) frame.
+  const DEMO_EFFECTS = ['halftone', 'dither', 'ascii', 'glitch', 'recolor', 'blocks'];
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function frame(t) {
-    if (glitchMod) {
-      glitchMod.apply(ctx, base, W, H, heroParams, t);
-    } else {
-      // Defensive fallback in the unlikely case registry.js/glitch.js
-      // failed to load -- still show the static scene rather than a blank canvas.
-      ctx.clearRect(0, 0, W, H);
-      ctx.drawImage(base, 0, 0);
-    }
-    if (!reduceMotion) requestAnimationFrame(frame);
+  function defaultsFor(mod) {
+    const p = {};
+    mod.params.forEach((x) => { p[x.key] = x.default; });
+    return p;
   }
 
-  if (reduceMotion) {
-    frame(0);
-  } else {
-    requestAnimationFrame(frame);
+  // A doodle cache per size, so the hero and the cards share base pictures.
+  const doodles = {};
+  function doodle(w, h) {
+    const key = w + 'x' + h;
+    if (!doodles[key]) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      PF.sketch.drawDoodle(c.getContext('2d'), w, h);
+      doodles[key] = c;
+    }
+    return doodles[key];
   }
+
+  function start() {
+    // --- Hero demo -------------------------------------------------------------------
+    const hero = document.getElementById('hero-canvas');
+    const chips = document.getElementById('demo-chips');
+    if (hero && chips) {
+      const ctx = hero.getContext('2d', { willReadFrequently: true });
+      const base = doodle(hero.width, hero.height);
+      let current = null;
+      let raf = 0;
+
+      const select = (id) => {
+        const mod = PF.Effects.get(id);
+        if (!mod) return;
+        current = { mod, params: defaultsFor(mod) };
+        Array.from(chips.children).forEach((b) => {
+          const on = b.dataset.effect === id;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+        cancelAnimationFrame(raf);
+        const frame = (t) => {
+          current.mod.apply(ctx, base, hero.width, hero.height, current.params, t);
+          // Only Glitch changes frame to frame; everything else is a still.
+          if (id === 'glitch' && !reduceMotion) raf = requestAnimationFrame(frame);
+        };
+        frame(performance.now());
+      };
+
+      DEMO_EFFECTS.forEach((id) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn chip';
+        b.dataset.effect = id;
+        b.setAttribute('role', 'radio');
+        b.textContent = PF.Effects.NAMES[id];
+        b.addEventListener('click', () => select(id));
+        chips.appendChild(b);
+      });
+      select(DEMO_EFFECTS[0]);
+    }
+
+    // --- Card thumbnails --------------------------------------------------------------------
+    const cards = Array.from(document.querySelectorAll('.tool-card[data-effect]'));
+    const render = (card) => {
+      const mod = PF.Effects.get(card.dataset.effect);
+      const canvas = card.querySelector('canvas');
+      if (!mod || !canvas) return;
+      const params = Object.assign(defaultsFor(mod), card.dataset.preset && mod.presets ? mod.presets[card.dataset.preset] : {});
+      try {
+        mod.apply(canvas.getContext('2d', { willReadFrequently: true }), doodle(canvas.width, canvas.height), canvas.width, canvas.height, params, 1200);
+        card.classList.add('is-drawn');
+      } catch (err) {
+        console.error('[PixelForge] thumbnail for "' + mod.id + '" failed:', err);
+      }
+    };
+
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          io.unobserve(e.target);
+          // Spread the work over frames so scrolling never stutters.
+          requestAnimationFrame(() => render(e.target));
+        });
+      }, { rootMargin: '200px' });
+      cards.forEach((c) => io.observe(c));
+    } else {
+      cards.forEach(render);
+    }
+  }
+
+  // Wait for the handwriting font, so the doodle's caption is drawn in it.
+  const fontReady = document.fonts && document.fonts.load
+    ? document.fonts.load('700 30px Kalam').catch(() => {})
+    : Promise.resolve();
+  Promise.race([fontReady, new Promise((r) => setTimeout(r, 1200))]).then(start);
 })();

@@ -2,372 +2,252 @@
  * studio-engine.js
  *
  * ARCHITECTURE OVERVIEW
- * One generic engine drives all 11 (and counting) effect tool pages. Each
- * tool's HTML file is just a boilerplate shell that loads this file plus
- * one effect module, then calls `PF.Studio.mount('effect-id')`. Everything
- * a specific tool page needs -- the upload zone, the param controls, the
- * live preview loop, the trim timeline, export -- is built here FROM the
- * effect's registered schema (see registry.js), not hand-written per page.
+ * One generic engine drives every effect tool page. Each tool's HTML file is
+ * a boilerplate shell that loads this file plus one effect module, then calls
+ * `PF.Studio.mount('effect-id')`. Everything a tool page needs is built here
+ * FROM the effect's registered schema (see registry.js), not hand-written
+ * per page:
+ *
+ *   - empty state: drop / browse / paste / "try the sample doodle"
+ *   - control rail: one control per param, presets, per-control reset
+ *   - stage: zoom (wheel, buttons, keys), pan (drag), fit / 100%
+ *   - before/after split view with a draggable divider, hold B to peek
+ *   - undo / redo of every settings change, randomize
+ *   - settings remembered per tool (localStorage) and shareable as a link
+ *   - export PNG / JPG / WebP, copy to clipboard, video WebM + frame grab
+ *   - tool switcher that carries your image to the next tool
+ *   - keyboard shortcuts (press ? for the list)
  *
  * RENDER MODEL: images are event-driven (re-render only when a param
  * changes, coalesced through rafThrottle); video runs one continuous
- * requestAnimationFrame loop for the tool's whole lifetime, so param
- * controls never need to explicitly trigger a redraw in video mode -- the
- * next frame just picks up whatever the state currently is. This is the
- * same split the original photo-editor.js/video-editor.js used, just
- * generalized to work for any registered effect instead of one hardcoded
- * set of adjustments.
+ * requestAnimationFrame loop, so param controls never need to explicitly
+ * trigger a redraw in video mode -- the next frame picks up the new state.
  */
 window.PF = window.PF || {};
 
 PF.Studio = (function () {
   const MAX_IMAGE_DIM = 1800; // images are event-driven, can afford a larger working size
   const MAX_VIDEO_DIM = 720;  // video re-runs the effect every frame, so this stays smaller
+  const HANDOFF_KEY = 'pf:handoff';
+  const ic = (n) => PF.sketch.icon(n);
 
-  // --- Feature detection for video export --------------------------------------------
+  const FORMATS = {
+    png: { mime: 'image/png', ext: 'png', label: 'PNG' },
+    jpeg: { mime: 'image/jpeg', ext: 'jpg', label: 'JPG' },
+    webp: { mime: 'image/webp', ext: 'webp', label: 'WebP' },
+  };
+
+  // Ink + paper pairs that always have enough contrast; used by Randomize
+  // so a random roll never produces "yellow dots on yellow paper".
+  const COLOR_PAIRS = [
+    ['#2e2d33', '#fcfcf7'], ['#1d2b6b', '#ffe34a'], ['#e5483b', '#fff5e6'],
+    ['#0e3b2e', '#c8f2d4'], ['#fcfcf7', '#2f55d4'], ['#ffe34a', '#1b1a20'],
+    ['#3b1460', '#ff9fd0'], ['#122c3d', '#8fe3ff'], ['#4a2511', '#f6c48a'],
+    ['#f2f2f2', '#e5483b'],
+  ];
+
+  // --- Feature detection ----------------------------------------------------------------
   function pickSupportedMimeType() {
     const candidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     if (!window.MediaRecorder) return null;
     return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || null;
   }
+  const canCopyImage = !!(navigator.clipboard && window.ClipboardItem);
 
-  // --- Rendering ------------------------------------------------------------------------
-  function renderOnce(mod, state, refs, timeMs) {
-    if (!state.source) return;
-    const ctx = refs.canvas.getContext('2d');
-    const w = refs.canvas.width, h = refs.canvas.height;
-    try {
-      mod.apply(ctx, state.source, w, h, state.params, timeMs != null ? timeMs : performance.now());
-    } catch (err) {
-      // An effect throwing shouldn't be able to kill the render loop for
-      // the rest of the session -- log it and just skip this one frame.
-      console.error('[PixelForge] effect "' + mod.id + '" threw during apply():', err);
-    }
+  function isTypingTarget(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'TEXTAREA' || tag === 'SELECT' ||
+      (tag === 'INPUT' && !['range', 'checkbox', 'color', 'button'].includes(el.type)) ||
+      el.isContentEditable;
   }
 
-  function updateScrubUI(state, refs) {
-    refs.rScrub.value = Math.round(refs.video.currentTime * 10);
-    refs.vScrub.textContent = PF.dom.formatTime(refs.video.currentTime) + ' / ' + PF.dom.formatTime(state.duration);
-  }
-
-  function syncTrimReadouts(state, refs) {
-    refs.vTrimStart.textContent = PF.dom.formatTime(state.trimStart);
-    refs.vTrimEnd.textContent = PF.dom.formatTime(state.trimEnd);
-  }
-
-  // --- Rail: param controls, built from the effect's schema -----------------------------
-  function renderControl(param, state, refs, onChange) {
-    const field = document.createElement('div');
-    field.className = 'param-field';
-
+  // --- Param (de)serialization: localStorage + share links ---------------------------------
+  function coerce(param, raw) {
+    if (raw == null) return undefined;
     if (param.type === 'range') {
-      const row = document.createElement('div'); row.className = 'param-row';
-      const label = document.createElement('label'); label.textContent = param.label;
-      const readout = document.createElement('span'); readout.className = 'readout'; readout.textContent = state.params[param.key];
-      row.append(label, readout);
-      const input = document.createElement('input');
-      input.type = 'range'; input.min = param.min; input.max = param.max; input.step = param.step || 1;
-      input.value = state.params[param.key];
-      input.addEventListener('input', () => {
-        state.params[param.key] = Number(input.value);
-        readout.textContent = input.value;
-        onChange();
-      });
-      field.append(row, input);
-      refs.controlEls[param.key] = { input, readout };
-
-    } else if (param.type === 'toggle') {
-      const row = document.createElement('div'); row.className = 'param-row';
-      const label = document.createElement('label'); label.textContent = param.label;
-      const toggle = document.createElement('label'); toggle.className = 'toggle';
-      const input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!state.params[param.key];
-      const track = document.createElement('span'); track.className = 'toggle-track';
-      toggle.append(input, track);
-      input.addEventListener('change', () => { state.params[param.key] = input.checked; onChange(); });
-      row.append(label, toggle);
-      field.append(row);
-      refs.controlEls[param.key] = { input };
-
-    } else if (param.type === 'select') {
-      const label = document.createElement('label'); label.textContent = param.label;
-      const select = document.createElement('select');
-      select.style.cssText = 'width:100%;margin-top:6px;';
-      param.options.forEach((opt) => {
-        const o = document.createElement('option'); o.value = opt; o.textContent = opt;
-        select.appendChild(o);
-      });
-      select.value = state.params[param.key];
-      select.addEventListener('change', () => { state.params[param.key] = select.value; onChange(); });
-      field.append(label, select);
-      refs.controlEls[param.key] = { input: select };
-
-    } else if (param.type === 'color') {
-      const label = document.createElement('label'); label.textContent = param.label;
-      const input = document.createElement('input'); input.type = 'color'; input.value = state.params[param.key];
-      input.style.cssText = 'margin-top:6px;width:100%;';
-      input.addEventListener('input', () => { state.params[param.key] = input.value; onChange(); });
-      field.append(label, input);
-      refs.controlEls[param.key] = { input };
+      const n = Number(raw);
+      if (!isFinite(n)) return undefined;
+      return Math.min(param.max, Math.max(param.min, n));
     }
-
-    return field;
+    if (param.type === 'toggle') return raw === true || raw === 'true' || raw === '1' || raw === 1;
+    if (param.type === 'select') return param.options.includes(raw) ? raw : undefined;
+    if (param.type === 'color') return /^#[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : undefined;
+    return undefined;
   }
 
-  function buildRail(mod, state, refs, onChange) {
-    refs.rail.innerHTML = '';
-    refs.controlEls = {};
-
-    if (mod.presets) {
-      const section = document.createElement('div'); section.className = 'rail-section';
-      const h4 = document.createElement('h4'); h4.textContent = 'Presets';
-      const row = document.createElement('div'); row.className = 'preset-row';
-      Object.keys(mod.presets).forEach((name) => {
-        const btn = document.createElement('button');
-        btn.className = 'btn'; btn.textContent = name;
-        btn.addEventListener('click', () => {
-          Object.assign(state.params, mod.presets[name]);
-          syncControlsToParams(mod, state, refs);
-          onChange();
-        });
-        row.appendChild(btn);
-      });
-      section.append(h4, row);
-      refs.rail.appendChild(section);
-    }
-
-    const controls = document.createElement('div'); controls.className = 'rail-section';
-    const h4 = document.createElement('h4'); h4.textContent = 'Controls';
-    controls.appendChild(h4);
-
-    // Two consecutive 'color' params (e.g. ink+paper, shadow+highlight) are
-    // paired side by side instead of stacking full-width -- purely a
-    // layout nicety, so this loop needs manual index control instead of a
-    // plain forEach.
-    let i = 0;
-    while (i < mod.params.length) {
-      const p = mod.params[i];
-      const next = mod.params[i + 1];
-      if (p.type === 'color' && next && next.type === 'color') {
-        const pair = document.createElement('div'); pair.className = 'param-color-pair';
-        pair.append(renderControl(p, state, refs, onChange), renderControl(next, state, refs, onChange));
-        controls.appendChild(pair);
-        i += 2;
-      } else {
-        controls.appendChild(renderControl(p, state, refs, onChange));
-        i += 1;
-      }
-    }
-    refs.rail.appendChild(controls);
-  }
-
-  function syncControlsToParams(mod, state, refs) {
+  function readHashParams(mod) {
+    const hash = location.hash.replace(/^#/, '');
+    if (!hash) return null;
+    const q = new URLSearchParams(hash);
+    const out = {};
+    let any = false;
     mod.params.forEach((p) => {
-      const el = refs.controlEls[p.key];
-      if (!el) return;
-      const v = state.params[p.key];
-      if (p.type === 'toggle') el.input.checked = !!v;
-      else el.input.value = v;
-      if (el.readout) el.readout.textContent = v;
+      const v = coerce(p, q.get(p.key));
+      if (v !== undefined) { out[p.key] = v; any = true; }
     });
+    return any ? out : null;
   }
 
-  // --- Audio graph for video preview + export (see original video-editor.js
-  // for the fuller write-up of why a GainNode is required just to keep the
-  // element audible once createMediaElementSource takes over its output). ---
-  function ensureAudioGraph(state, refs) {
-    if (state.audioCtx) return;
-    state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const sourceNode = state.audioCtx.createMediaElementSource(refs.video);
-    state.gainNode = state.audioCtx.createGain();
-    sourceNode.connect(state.gainNode);
-    state.gainNode.connect(state.audioCtx.destination);
+  function buildShareUrl(mod, params) {
+    const q = new URLSearchParams();
+    mod.params.forEach((p) => q.set(p.key, String(params[p.key])));
+    return location.href.split('#')[0] + '#' + q.toString();
   }
 
-  // --- Export -----------------------------------------------------------------------------
-  async function exportImage(mod, state, refs) {
-    renderOnce(mod, state, refs); // make sure the canvas reflects the current params
-    const blob = await PF.download.canvasToBlob(refs.canvas, 'image/png');
-    PF.download.blob(blob, `pixelforge-${mod.id}.png`);
+  function loadSaved(mod) {
+    try {
+      const raw = JSON.parse(localStorage.getItem('pf:params:' + mod.id) || 'null');
+      if (!raw) return null;
+      const out = {};
+      mod.params.forEach((p) => { const v = coerce(p, raw[p.key]); if (v !== undefined) out[p.key] = v; });
+      return out;
+    } catch (e) { return null; }
   }
-
-  /**
-   * PROBLEM: there's no server-side encoder here, so a lossless trim isn't
-   * possible -- SOLUTION (same as the original video editor): play the
-   * trimmed range back in real time and re-encode it live via
-   * MediaRecorder. The one thing that's DIFFERENT from the original video
-   * editor: because the continuous render loop (see startTicker below)
-   * already redraws the canvas with the current effect applied every
-   * single frame regardless of whether we're exporting, this function
-   * doesn't need any special per-frame drawing logic of its own -- it just
-   * has to play the video and capture whatever the already-running loop
-   * puts on the canvas.
-   */
-  async function exportVideo(mod, state, refs) {
-    if (!state.exportFeatureSupported) return;
-    ensureAudioGraph(state, refs);
-    if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
-
-    state.exporting = true;
-    refs.btnExport.disabled = true;
-    refs.btnExport.textContent = 'Exporting…';
-
-    const canvasStream = refs.canvas.captureStream(30);
-    const destNode = state.audioCtx.createMediaStreamDestination();
-    state.gainNode.connect(destNode); // fan out audio to the recorder without disturbing live monitoring
-
-    const mixedStream = new MediaStream([...canvasStream.getVideoTracks(), ...destNode.stream.getAudioTracks()]);
-    const mimeType = pickSupportedMimeType();
-    const recorder = new MediaRecorder(mixedStream, { mimeType });
-    const chunks = [];
-    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
-
-    refs.video.currentTime = state.trimStart;
-    refs.video.muted = false;
-    recorder.start();
-    await refs.video.play().catch(() => {});
-
-    function checkEnd() {
-      if (refs.video.currentTime >= state.trimEnd || refs.video.ended) {
-        refs.video.pause();
-        recorder.stop();
-      } else {
-        requestAnimationFrame(checkEnd);
-      }
-    }
-    requestAnimationFrame(checkEnd);
-
-    await stopped;
-    state.gainNode.disconnect(destNode);
-
-    const blob = new Blob(chunks, { type: mimeType });
-    PF.download.blob(blob, `pixelforge-${mod.id}.webm`);
-
-    state.exporting = false;
-    refs.btnExport.disabled = false;
-    refs.btnExport.textContent = 'Export WebM';
-  }
-
-  // --- File loading -------------------------------------------------------------------------
-  async function loadImage(file, state, refs) {
-    const img = await PF.canvas.loadImageFile(file);
-    let w = img.naturalWidth, h = img.naturalHeight;
-    if (Math.max(w, h) > MAX_IMAGE_DIM) {
-      const s = MAX_IMAGE_DIM / Math.max(w, h);
-      w = Math.round(w * s); h = Math.round(h * s);
-    }
-    const src = document.createElement('canvas');
-    src.width = w; src.height = h;
-    src.getContext('2d').drawImage(img, 0, 0, w, h);
-    state.source = src;
-    refs.canvas.width = w;
-    refs.canvas.height = h;
-  }
-
-  async function loadVideo(file, state, refs) {
-    // Deliberately not revoking this object URL -- see the original
-    // video-editor.js note: a <video> keeps reading from src as the user
-    // seeks/plays, unlike an <img> which fully decodes up front.
-    refs.video.src = URL.createObjectURL(file);
-    await new Promise((resolve) => { refs.video.onloadedmetadata = resolve; });
-
-    let w = refs.video.videoWidth, h = refs.video.videoHeight;
-    if (Math.max(w, h) > MAX_VIDEO_DIM) {
-      const s = MAX_VIDEO_DIM / Math.max(w, h);
-      w = Math.round(w * s); h = Math.round(h * s);
-    }
-    refs.canvas.width = w;
-    refs.canvas.height = h;
-    state.source = refs.video;
-    state.duration = refs.video.duration;
-    state.trimStart = 0;
-    state.trimEnd = state.duration;
-    [refs.rScrub, refs.rTrimStart, refs.rTrimEnd].forEach((el) => { el.max = Math.round(state.duration * 10); });
-    refs.rTrimEnd.value = Math.round(state.duration * 10);
-    syncTrimReadouts(state, refs);
-    refs.video.currentTime = 0;
+  function save(mod, params) {
+    try { localStorage.setItem('pf:params:' + mod.id, JSON.stringify(params)); } catch (e) { /* private mode: fine */ }
   }
 
   // --- DOM shell ------------------------------------------------------------------------------
   function buildShell(mod, root) {
     const order = PF.Effects.ORDER || [];
-    const modNumber = String(order.indexOf(mod.id) + 1 || 1).padStart(2, '0');
+    const names = PF.Effects.NAMES || {};
     const acceptsBoth = mod.accepts.includes('image') && mod.accepts.includes('video');
     const mediaWord = acceptsBoth ? 'an image or video' : mod.accepts.includes('video') ? 'a video' : 'an image';
+    const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    const mod1 = isMac ? '⌘' : 'Ctrl';
+
+    const toolOptions = order.map((id) =>
+      `<option value="${id}"${id === mod.id ? ' selected' : ''}>${names[id] || id}</option>`).join('');
 
     root.innerHTML = `
       <div class="editor">
-        <div class="transport">
-          <div class="transport-left">
-            <a href="../../index.html" class="transport-back">&larr; Tools</a>
-            <div class="transport-title">MOD.${modNumber} <span>${mod.name.toUpperCase()}</span></div>
+        <header class="topbar">
+          <div class="topbar-left">
+            <a href="../../index.html" class="btn btn-ghost btn-icon" title="All tools" aria-label="Back to all tools">${ic('arrowLeft')}</a>
+            <label class="visually-hidden" for="tool-switch">Switch tool</label>
+            <select id="tool-switch" class="tool-switch" title="Switch tool (keeps your image)">${toolOptions}</select>
           </div>
-          <div class="transport-right">
-            <button id="btn-play" class="btn btn-icon" style="display:none;" title="Play/Pause">&#9654;</button>
-            <button id="btn-reset" class="btn" disabled>Reset</button>
-            <button id="btn-export" class="btn btn-primary" disabled>Export PNG</button>
+
+          <div class="topbar-tools" id="edit-tools">
+            <button class="btn btn-ghost btn-icon" id="btn-undo" title="Undo (${mod1} Z)" aria-label="Undo" disabled>${ic('undo')}</button>
+            <button class="btn btn-ghost btn-icon" id="btn-redo" title="Redo (${mod1} Shift Z)" aria-label="Redo" disabled>${ic('redo')}</button>
+            <span class="tool-sep" aria-hidden="true"></span>
+            <button class="btn btn-ghost" id="btn-random" title="Randomize settings (R)">${ic('dice')}<span class="lbl">Randomize</span></button>
+            <button class="btn btn-ghost" id="btn-split" aria-pressed="false" title="Before / after split (S)" disabled>${ic('split')}<span class="lbl">Compare</span></button>
           </div>
-        </div>
+
+          <div class="topbar-right">
+            <button class="btn btn-ghost btn-icon" id="btn-share" title="Copy a link to these settings" aria-label="Copy a link to these settings">${ic('link')}</button>
+            <button class="btn btn-ghost btn-icon" id="btn-open" title="Open another file (${mod1} O)" aria-label="Open another file">${ic('upload')}</button>
+            <div class="export-group">
+              <button id="btn-export" class="btn btn-primary" disabled>${ic('download')}<span id="export-label">Export PNG</span></button>
+              <button id="btn-export-menu" class="btn btn-primary btn-icon" aria-label="Export options" aria-haspopup="true" aria-expanded="false" disabled>${ic('chevron')}</button>
+              <div class="export-menu ink-box" id="export-menu" hidden></div>
+            </div>
+          </div>
+        </header>
+
         <div class="editor-body">
-          <div class="stage" id="stage">
-            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload ${mediaWord}">
-              <div class="dz-icon">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <main class="stage" id="stage">
+            <section class="empty" id="empty">
+              <h1 class="empty-title">${mod.name}</h1>
+              <p class="empty-tagline">${mod.tagline}</p>
+              <div class="dropzone ink-box" id="dropzone" tabindex="0" role="button" aria-label="Open ${mediaWord}">
+                <span class="dz-icon">${ic('upload')}</span>
+                <span class="dz-title">Drop ${mediaWord} here</span>
+                <span class="dz-sub">or click to browse. Nothing is uploaded, it stays on this device.</span>
               </div>
-              <h3>Drop ${mediaWord} here</h3>
-              <p>or click to browse. Nothing is uploaded, it stays on this device.</p>
-              <span class="btn">Choose File</span>
+              <div class="empty-actions">
+                <button class="btn" id="btn-sample">Try the sample doodle</button>
+                <span class="empty-hint">or paste with <kbd>${mod1}</kbd> <kbd>V</kbd></span>
+              </div>
+            </section>
+
+            <div class="viewport" id="viewport" hidden>
+              <div class="artboard taped" id="artboard">
+                <canvas id="canvas"></canvas>
+                <canvas id="orig" class="orig" hidden></canvas>
+                <div class="split-handle" id="split-handle" hidden role="slider" tabindex="0"
+                     aria-label="Before and after divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                  <span class="split-knob">${ic('swap')}</span>
+                </div>
+                <span class="split-tag before" id="tag-before" hidden>before</span>
+                <span class="split-tag after" id="tag-after" hidden>after</span>
+              </div>
             </div>
-            <input type="file" id="file-input" class="visually-hidden" />
-            <div class="stage-canvas-wrap checkerboard" id="canvas-wrap" style="display:none;">
-              <canvas id="canvas"></canvas>
+
+            <div class="hud" id="hud" hidden>
+              <button class="btn btn-ghost btn-icon" id="btn-zoom-out" aria-label="Zoom out" title="Zoom out (-)">${ic('zoomOut')}</button>
+              <button class="btn btn-ghost hud-zoom" id="btn-zoom-reset" title="Toggle fit / 100% (F, 1)">100%</button>
+              <button class="btn btn-ghost btn-icon" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in (+)">${ic('zoomIn')}</button>
+              <button class="btn btn-ghost btn-icon" id="btn-fit" aria-label="Fit to screen" title="Fit to screen (F)">${ic('fit')}</button>
+              <span class="hud-info" id="hud-info"></span>
             </div>
+
+            <div class="drop-veil" id="drop-veil" hidden><span>Drop to replace</span></div>
+            <input type="file" id="file-input" class="visually-hidden" tabindex="-1" />
             <video id="video" class="visually-hidden" playsinline muted></video>
-          </div>
-          <aside class="rail" id="rail" style="display:none;"></aside>
+          </main>
+
+          <aside class="rail" id="rail" aria-label="${mod.name} settings"></aside>
         </div>
-        <div class="timeline" id="timeline" style="display:none;">
+
+        <div class="timeline" id="timeline" hidden>
           <div class="timeline-row">
-            <button class="btn btn-icon" id="btn-play-2" title="Play/Pause">&#9654;</button>
-            <input type="range" id="r-scrub" min="0" max="1000" value="0" step="1" style="flex:1;" />
+            <button class="btn btn-icon" id="btn-play" title="Play / pause (Space)" aria-label="Play">${ic('play')}</button>
+            <input type="range" id="r-scrub" min="0" max="1000" value="0" step="1" aria-label="Playhead" />
             <span class="timeline-readout" id="v-scrub">0:00 / 0:00</span>
           </div>
           <div class="timeline-row">
             <label for="r-trim-start">Trim in</label>
-            <input type="range" id="r-trim-start" min="0" max="1000" value="0" step="1" style="flex:1;" />
+            <input type="range" id="r-trim-start" min="0" max="1000" value="0" step="1" />
             <span class="timeline-readout" id="v-trim-start">0:00</span>
           </div>
           <div class="timeline-row">
             <label for="r-trim-end">Trim out</label>
-            <input type="range" id="r-trim-end" min="0" max="1000" value="1000" step="1" style="flex:1;" />
+            <input type="range" id="r-trim-end" min="0" max="1000" value="1000" step="1" />
             <span class="timeline-readout" id="v-trim-end">0:00</span>
           </div>
         </div>
+
+        <dialog class="shortcuts card" id="shortcuts">
+          <h2>Keyboard shortcuts</h2>
+          <dl>
+            <dt><kbd>${mod1}</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
+            <dt><kbd>${mod1}</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd>
+            <dt><kbd>R</kbd></dt><dd>Randomize settings</dd>
+            <dt><kbd>S</kbd></dt><dd>Toggle before / after split</dd>
+            <dt>hold <kbd>B</kbd></dt><dd>Peek at the original</dd>
+            <dt><kbd>F</kbd> / <kbd>1</kbd></dt><dd>Fit to screen / actual pixels</dd>
+            <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom in / out (or scroll)</dd>
+            <dt>drag</dt><dd>Pan around when zoomed in</dd>
+            <dt><kbd>Space</kbd></dt><dd>Play / pause video</dd>
+            <dt><kbd>${mod1}</kbd> <kbd>S</kbd></dt><dd>Export</dd>
+            <dt><kbd>${mod1}</kbd> <kbd>O</kbd></dt><dd>Open a file</dd>
+            <dt><kbd>${mod1}</kbd> <kbd>V</kbd></dt><dd>Paste an image</dd>
+            <dt>double-click a label</dt><dd>Reset that one control</dd>
+          </dl>
+          <form method="dialog"><button class="btn">Got it</button></form>
+        </dialog>
       </div>`;
 
-    // The transport bar's play button is only meaningful once video is
-    // loaded; the timeline has its own play button too (closer to the
-    // scrubber, where you'd expect it once it's visible) -- hide the
-    // transport one entirely rather than wiring two redundant controls.
-    root.querySelector('#btn-play').remove();
-
+    const q = (s) => root.querySelector(s);
     return {
-      dropzone: root.querySelector('#dropzone'),
-      fileInput: root.querySelector('#file-input'),
-      canvasWrap: root.querySelector('#canvas-wrap'),
-      canvas: root.querySelector('#canvas'),
-      video: root.querySelector('#video'),
-      rail: root.querySelector('#rail'),
-      timeline: root.querySelector('#timeline'),
-      btnReset: root.querySelector('#btn-reset'),
-      btnExport: root.querySelector('#btn-export'),
-      btnPlay: root.querySelector('#btn-play-2'),
-      rScrub: root.querySelector('#r-scrub'),
-      vScrub: root.querySelector('#v-scrub'),
-      rTrimStart: root.querySelector('#r-trim-start'),
-      vTrimStart: root.querySelector('#v-trim-start'),
-      rTrimEnd: root.querySelector('#r-trim-end'),
-      vTrimEnd: root.querySelector('#v-trim-end'),
+      stage: q('#stage'), empty: q('#empty'), dropzone: q('#dropzone'), fileInput: q('#file-input'),
+      viewport: q('#viewport'), artboard: q('#artboard'), canvas: q('#canvas'), orig: q('#orig'),
+      splitHandle: q('#split-handle'), tagBefore: q('#tag-before'), tagAfter: q('#tag-after'),
+      hud: q('#hud'), hudInfo: q('#hud-info'), zoomReset: q('#btn-zoom-reset'),
+      zoomIn: q('#btn-zoom-in'), zoomOut: q('#btn-zoom-out'), fit: q('#btn-fit'),
+      dropVeil: q('#drop-veil'), video: q('#video'), rail: q('#rail'), timeline: q('#timeline'),
+      toolSwitch: q('#tool-switch'), btnUndo: q('#btn-undo'), btnRedo: q('#btn-redo'),
+      btnRandom: q('#btn-random'), btnSplit: q('#btn-split'), btnShare: q('#btn-share'),
+      btnOpen: q('#btn-open'), btnSample: q('#btn-sample'), btnExport: q('#btn-export'),
+      exportLabel: q('#export-label'), btnExportMenu: q('#btn-export-menu'), exportMenu: q('#export-menu'),
+      btnPlay: q('#btn-play'), rScrub: q('#r-scrub'), vScrub: q('#v-scrub'),
+      rTrimStart: q('#r-trim-start'), vTrimStart: q('#v-trim-start'),
+      rTrimEnd: q('#r-trim-end'), vTrimEnd: q('#v-trim-end'),
+      shortcuts: q('#shortcuts'),
       controlEls: {},
     };
   }
@@ -377,120 +257,868 @@ PF.Studio = (function () {
     const root = document.getElementById('app');
     const mod = PF.Effects.get(effectId);
     if (!mod) {
-      root.innerHTML = `<p style="padding:40px;font-family:monospace;color:#e2555f;">Unknown effect "${effectId}" -- it never called PF.Effects.register().</p>`;
+      root.innerHTML = `<p style="padding:40px;color:#e5483b;">Unknown effect "${effectId}": it never called PF.Effects.register().</p>`;
       return;
     }
 
     const refs = buildShell(mod, root);
+    const defaults = {};
+    mod.params.forEach((p) => { defaults[p.key] = p.default; });
+
     const state = {
       mediaType: null,       // 'image' | 'video'
       source: null,          // <canvas> for image, <video> element for video
-      params: {},
+      params: Object.assign({}, defaults, loadSaved(mod) || {}),
       duration: 0, trimStart: 0, trimEnd: 0,
       exporting: false,
       audioCtx: null, gainNode: null,
       exportFeatureSupported: !!(refs.canvas.captureStream && pickSupportedMimeType()),
+      format: 'png',
+      zoom: 1, fitMode: true, panX: 0, panY: 0,
+      split: false, splitPos: 50, peek: false,
     };
-    mod.params.forEach((p) => { state.params[p.key] = p.default; });
 
-    const scheduleRenderImage = PF.dom.rafThrottle(() => renderOnce(mod, state, refs));
+    // A share link overrides remembered settings, once.
+    const fromHash = readHashParams(mod);
+    if (fromHash) {
+      Object.assign(state.params, fromHash);
+      history.replaceState(null, '', location.pathname + location.search);
+      setTimeout(() => PF.sketch.toast('Loaded the settings from your link.'), 300);
+    }
+
+    const hist = new PF.History(60);
+    hist.clear(Object.assign({}, state.params));
+
+    // --- Rendering -------------------------------------------------------------------
+    function renderOnce(timeMs) {
+      if (!state.source) return;
+      const ctx = refs.canvas.getContext('2d');
+      const w = refs.canvas.width, h = refs.canvas.height;
+      try {
+        mod.apply(ctx, state.source, w, h, state.params, timeMs != null ? timeMs : performance.now());
+      } catch (err) {
+        // An effect throwing shouldn't kill the render loop for the session.
+        console.error('[PixelForge] effect "' + mod.id + '" threw during apply():', err);
+      }
+    }
+    const scheduleRenderImage = PF.dom.rafThrottle(() => renderOnce());
     function requestPreview() {
-      // Video doesn't need to be told to redraw -- the continuous ticker
-      // below already re-renders every frame. Only image mode is
-      // event-driven and needs an explicit nudge.
       if (state.mediaType === 'image') scheduleRenderImage();
     }
 
-    buildRail(mod, state, refs, requestPreview);
+    // --- Rail: controls built from the schema ------------------------------------------
+    function setParam(key, value) {
+      state.params[key] = value;
+      requestPreview();
+    }
 
-    // --- File loading -------------------------------------------------------------
+    // Commit = one undoable step. Called when a gesture ENDS (slider
+    // released, preset clicked), never on every 'input' tick -- see the
+    // PROBLEM/SOLUTION note in utils/history.js.
+    function commit() {
+      const cur = hist.current();
+      const changed = !cur || mod.params.some((p) => cur[p.key] !== state.params[p.key]);
+      if (changed) hist.push(Object.assign({}, state.params));
+      save(mod, state.params);
+      updateHistoryButtons();
+      markActivePreset();
+    }
+
+    function updateHistoryButtons() {
+      refs.btnUndo.disabled = !hist.canUndo();
+      refs.btnRedo.disabled = !hist.canRedo();
+    }
+
+    function restore(snapshot, message) {
+      if (!snapshot) return;
+      Object.assign(state.params, snapshot);
+      syncControls();
+      requestPreview();
+      save(mod, state.params);
+      updateHistoryButtons();
+      markActivePreset();
+      if (message) PF.sketch.toast(message);
+    }
+
+    function renderControl(param) {
+      const field = document.createElement('div');
+      field.className = 'param-field param-' + param.type;
+      const id = 'p-' + param.key;
+
+      const label = document.createElement('label');
+      label.htmlFor = id;
+      label.textContent = param.label;
+      label.title = 'Double-click to reset';
+      label.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        setParam(param.key, param.default);
+        syncControls();
+        commit();
+        PF.sketch.toast(param.label + ' is back to its default.');
+      });
+
+      if (param.type === 'range') {
+        const row = document.createElement('div'); row.className = 'param-row';
+        const num = document.createElement('input');
+        num.type = 'number'; num.className = 'readout-input';
+        num.min = param.min; num.max = param.max; num.step = param.step || 1;
+        num.setAttribute('aria-label', param.label + ' value');
+        row.append(label, num);
+        const input = document.createElement('input');
+        input.type = 'range'; input.id = id;
+        input.min = param.min; input.max = param.max; input.step = param.step || 1;
+        input.addEventListener('input', () => {
+          setParam(param.key, Number(input.value));
+          num.value = input.value;
+          PF.sketch.syncRange(input);
+        });
+        input.addEventListener('change', commit);
+        num.addEventListener('change', () => {
+          const v = coerce(param, num.value);
+          if (v === undefined) { num.value = state.params[param.key]; return; }
+          setParam(param.key, v);
+          syncControls();
+          commit();
+        });
+        field.append(row, input);
+        refs.controlEls[param.key] = { input, readout: num };
+
+      } else if (param.type === 'toggle') {
+        const row = document.createElement('div'); row.className = 'param-row';
+        const box = document.createElement('span'); box.className = 'toggle';
+        const input = document.createElement('input'); input.type = 'checkbox'; input.id = id;
+        const track = document.createElement('span'); track.className = 'toggle-track';
+        box.append(input, track);
+        input.addEventListener('change', () => { setParam(param.key, input.checked); commit(); });
+        row.append(label, box);
+        field.append(row);
+        refs.controlEls[param.key] = { input };
+
+      } else if (param.type === 'select') {
+        // Few options read better as a row of chips than a dropdown:
+        // every choice is visible and one click away.
+        if (param.options.length <= 4) {
+          const group = document.createElement('div');
+          group.className = 'chip-row';
+          group.setAttribute('role', 'radiogroup');
+          group.setAttribute('aria-label', param.label);
+          label.removeAttribute('for');
+          label.id = id + '-label';
+          group.setAttribute('aria-labelledby', label.id);
+          const chips = param.options.map((opt) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'btn chip'; b.textContent = opt;
+            b.setAttribute('role', 'radio');
+            b.addEventListener('click', () => { setParam(param.key, opt); syncControls(); commit(); });
+            group.appendChild(b);
+            return b;
+          });
+          field.append(label, group);
+          refs.controlEls[param.key] = { chips, options: param.options };
+        } else {
+          const select = document.createElement('select'); select.id = id;
+          param.options.forEach((opt) => {
+            const o = document.createElement('option'); o.value = opt; o.textContent = opt;
+            select.appendChild(o);
+          });
+          select.addEventListener('change', () => { setParam(param.key, select.value); commit(); });
+          field.append(label, select);
+          refs.controlEls[param.key] = { input: select };
+        }
+
+      } else if (param.type === 'color') {
+        const input = document.createElement('input'); input.type = 'color'; input.id = id;
+        input.addEventListener('input', () => setParam(param.key, input.value));
+        input.addEventListener('change', commit);
+        field.append(label, input);
+        refs.controlEls[param.key] = { input };
+      }
+      return field;
+    }
+
+    function syncControls() {
+      mod.params.forEach((p) => {
+        const el = refs.controlEls[p.key];
+        if (!el) return;
+        const v = state.params[p.key];
+        if (el.chips) {
+          el.chips.forEach((c, i) => {
+            const on = el.options[i] === v;
+            c.classList.toggle('is-active', on);
+            c.setAttribute('aria-checked', on ? 'true' : 'false');
+          });
+          return;
+        }
+        if (p.type === 'toggle') el.input.checked = !!v;
+        else el.input.value = v;
+        if (el.readout) el.readout.value = v;
+        if (p.type === 'range') PF.sketch.syncRange(el.input);
+      });
+    }
+
+    const presetButtons = {};
+    function markActivePreset() {
+      Object.keys(presetButtons).forEach((name) => {
+        const preset = mod.presets[name];
+        const on = Object.keys(preset).every((k) => state.params[k] === preset[k]);
+        presetButtons[name].setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function buildRail() {
+      refs.rail.innerHTML = '';
+      refs.controlEls = {};
+
+      if (mod.presets) {
+        const section = document.createElement('section'); section.className = 'rail-section';
+        const h = document.createElement('h2'); h.textContent = 'Presets';
+        const row = document.createElement('div'); row.className = 'preset-row';
+        Object.keys(mod.presets).forEach((name) => {
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'btn preset'; btn.textContent = name;
+          btn.setAttribute('aria-pressed', 'false');
+          btn.addEventListener('click', () => {
+            Object.assign(state.params, mod.presets[name]);
+            syncControls();
+            requestPreview();
+            commit();
+          });
+          presetButtons[name] = btn;
+          row.appendChild(btn);
+        });
+        section.append(h, row);
+        refs.rail.appendChild(section);
+      }
+
+      const controls = document.createElement('section'); controls.className = 'rail-section';
+      const h = document.createElement('h2'); h.textContent = 'Settings';
+      controls.appendChild(h);
+
+      // Two consecutive 'color' params (ink+paper, shadow+highlight) sit
+      // side by side, like two paint swatches.
+      let i = 0;
+      while (i < mod.params.length) {
+        const p = mod.params[i];
+        const next = mod.params[i + 1];
+        if (p.type === 'color' && next && next.type === 'color') {
+          const pair = document.createElement('div'); pair.className = 'param-color-pair';
+          pair.append(renderControl(p), renderControl(next));
+          controls.appendChild(pair);
+          i += 2;
+        } else {
+          controls.appendChild(renderControl(p));
+          i += 1;
+        }
+      }
+      refs.rail.appendChild(controls);
+
+      const foot = document.createElement('div'); foot.className = 'rail-foot';
+      const reset = document.createElement('button');
+      reset.type = 'button'; reset.className = 'btn btn-ghost'; reset.innerHTML = ic('reset') + '<span>Reset all</span>';
+      reset.addEventListener('click', () => {
+        Object.assign(state.params, defaults);
+        syncControls();
+        requestPreview();
+        commit();
+        PF.sketch.toast('All settings reset. Undo brings them back.');
+      });
+      const keys = document.createElement('button');
+      keys.type = 'button'; keys.className = 'btn btn-ghost'; keys.innerHTML = ic('keyboard') + '<span>Shortcuts</span>';
+      keys.addEventListener('click', openShortcuts);
+      foot.append(reset, keys);
+      refs.rail.appendChild(foot);
+
+      syncControls();
+      markActivePreset();
+    }
+
+    function randomize() {
+      const colorParams = mod.params.filter((p) => p.type === 'color');
+      const pair = COLOR_PAIRS[Math.floor(Math.random() * COLOR_PAIRS.length)];
+      mod.params.forEach((p) => {
+        if (p.type === 'range') {
+          // Pull toward the default so a roll is usually "interesting",
+          // not pinned at an extreme that looks broken.
+          const step = p.step || 1;
+          const u = p.min + Math.random() * (p.max - p.min);
+          const v = p.default + (u - p.default) * 0.8;
+          state.params[p.key] = Math.min(p.max, Math.max(p.min, Math.round(v / step) * step));
+        } else if (p.type === 'select') {
+          state.params[p.key] = p.options[Math.floor(Math.random() * p.options.length)];
+        } else if (p.type === 'toggle') {
+          state.params[p.key] = Math.random() < 0.3 ? !p.default : p.default;
+        }
+      });
+      colorParams.forEach((p, i) => { state.params[p.key] = pair[i % 2]; });
+      syncControls();
+      requestPreview();
+      commit();
+    }
+
+    // --- Stage: zoom + pan ---------------------------------------------------------------
+    function fitZoom() {
+      const vw = refs.viewport.clientWidth - 64, vh = refs.viewport.clientHeight - 64;
+      const cw = refs.canvas.width || 1, ch = refs.canvas.height || 1;
+      return Math.max(0.05, Math.min(vw / cw, vh / ch, 2));
+    }
+    function applyTransform() {
+      if (state.fitMode) { state.zoom = fitZoom(); state.panX = 0; state.panY = 0; }
+      refs.artboard.style.width = refs.canvas.width + 'px';
+      refs.artboard.style.height = refs.canvas.height + 'px';
+      refs.artboard.style.transform =
+        `translate(-50%, -50%) translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+      // Keep the tape strip and outline a constant on-screen size.
+      refs.artboard.style.setProperty('--inv-zoom', String(1 / state.zoom));
+      refs.artboard.classList.toggle('pixelated', state.zoom >= 2);
+      refs.zoomReset.textContent = Math.round(state.zoom * 100) + '%';
+    }
+    function setZoom(z, cx, cy) {
+      const vr = refs.viewport.getBoundingClientRect();
+      const oldZ = state.zoom;
+      z = Math.max(0.05, Math.min(16, z));
+      // Zoom around a point (cursor or viewport center) so it stays put.
+      const px = (cx != null ? cx : vr.left + vr.width / 2) - (vr.left + vr.width / 2);
+      const py = (cy != null ? cy : vr.top + vr.height / 2) - (vr.top + vr.height / 2);
+      state.panX = px - (px - state.panX) * (z / oldZ);
+      state.panY = py - (py - state.panY) * (z / oldZ);
+      state.zoom = z;
+      state.fitMode = false;
+      applyTransform();
+    }
+    function zoomStep(dir) { setZoom(state.zoom * (dir > 0 ? 1.25 : 0.8)); }
+    function toggleFitActual() {
+      if (state.fitMode) { state.fitMode = false; state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); }
+      else { state.fitMode = true; applyTransform(); }
+    }
+
+    refs.zoomIn.addEventListener('click', () => zoomStep(1));
+    refs.zoomOut.addEventListener('click', () => zoomStep(-1));
+    refs.fit.addEventListener('click', () => { state.fitMode = true; applyTransform(); });
+    refs.zoomReset.addEventListener('click', toggleFitActual);
+    window.addEventListener('resize', () => { if (state.source && state.fitMode) applyTransform(); });
+
+    refs.viewport.addEventListener('wheel', (e) => {
+      if (!state.source) return;
+      e.preventDefault();
+      // Trackpad pinch arrives as ctrl+wheel with small deltas; mouse wheel
+      // gives big ones. exp() makes both feel proportional.
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018));
+      setZoom(state.zoom * factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    let pan = null;
+    refs.viewport.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('.split-handle')) return;
+      pan = { x: e.clientX, y: e.clientY, px: state.panX, py: state.panY, moved: false };
+      refs.viewport.setPointerCapture(e.pointerId);
+    });
+    refs.viewport.addEventListener('pointermove', (e) => {
+      if (!pan) return;
+      const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+      if (!pan.moved && Math.hypot(dx, dy) < 3) return;
+      pan.moved = true;
+      refs.viewport.classList.add('panning');
+      state.fitMode = false;
+      state.panX = pan.px + dx;
+      state.panY = pan.py + dy;
+      applyTransform();
+    });
+    const endPan = () => { pan = null; refs.viewport.classList.remove('panning'); };
+    refs.viewport.addEventListener('pointerup', endPan);
+    refs.viewport.addEventListener('pointercancel', endPan);
+
+    // --- Before / after split ----------------------------------------------------------------
+    function drawOriginal() {
+      if (!state.source) return;
+      const o = refs.orig;
+      if (o.width !== refs.canvas.width || o.height !== refs.canvas.height) {
+        o.width = refs.canvas.width; o.height = refs.canvas.height;
+      }
+      o.getContext('2d').drawImage(state.source, 0, 0, o.width, o.height);
+    }
+    function applySplit() {
+      const showOrig = state.split || state.peek;
+      const pos = state.peek ? 100 : state.splitPos;
+      refs.orig.hidden = !showOrig;
+      refs.splitHandle.hidden = !state.split || state.peek;
+      refs.tagBefore.hidden = !showOrig;
+      refs.tagAfter.hidden = !state.split || state.peek;
+      refs.orig.style.clipPath = `inset(0 ${100 - pos}% 0 0)`;
+      refs.splitHandle.style.left = pos + '%';
+      refs.splitHandle.setAttribute('aria-valuenow', String(Math.round(pos)));
+      refs.btnSplit.setAttribute('aria-pressed', state.split ? 'true' : 'false');
+      if (showOrig) drawOriginal();
+    }
+    function toggleSplit() {
+      if (!state.source) return;
+      state.split = !state.split;
+      applySplit();
+    }
+    refs.btnSplit.addEventListener('click', toggleSplit);
+
+    let splitDrag = false;
+    refs.splitHandle.addEventListener('pointerdown', (e) => {
+      splitDrag = true;
+      refs.splitHandle.setPointerCapture(e.pointerId);
+      e.stopPropagation();
+    });
+    refs.splitHandle.addEventListener('pointermove', (e) => {
+      if (!splitDrag) return;
+      const r = refs.artboard.getBoundingClientRect();
+      state.splitPos = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
+      applySplit();
+    });
+    refs.splitHandle.addEventListener('pointerup', () => { splitDrag = false; });
+    refs.splitHandle.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        state.splitPos = Math.max(0, Math.min(100, state.splitPos + (e.key === 'ArrowLeft' ? -5 : 5)));
+        applySplit();
+      }
+    });
+
+    // --- Audio graph for video preview + export --------------------------------------------
+    // PROBLEM: once createMediaElementSource() takes over a <video>'s
+    // output, the element goes silent unless that node is routed back to
+    // the speakers. SOLUTION: source -> gain -> destination for monitoring,
+    // and the same gain node fans out to a MediaStreamDestination at export.
+    function ensureAudioGraph() {
+      if (state.audioCtx) return;
+      state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const sourceNode = state.audioCtx.createMediaElementSource(refs.video);
+      state.gainNode = state.audioCtx.createGain();
+      sourceNode.connect(state.gainNode);
+      state.gainNode.connect(state.audioCtx.destination);
+    }
+
+    // --- Export ----------------------------------------------------------------------------------
+    function fileBase() { return 'pixelforge-' + mod.id; }
+
+    function updateExportLabel() {
+      if (state.mediaType === 'video') refs.exportLabel.textContent = 'Export WebM';
+      else refs.exportLabel.textContent = 'Export ' + FORMATS[state.format].label;
+    }
+
+    async function exportImage() {
+      renderOnce();
+      const f = FORMATS[state.format];
+      const blob = await PF.download.canvasToBlob(refs.canvas, f.mime, 0.92);
+      PF.download.blob(blob, `${fileBase()}.${f.ext}`);
+      PF.sketch.toast('Saved ' + fileBase() + '.' + f.ext);
+    }
+
+    async function copyImage() {
+      if (!canCopyImage) { PF.sketch.toast('This browser can’t copy images. Use Export instead.', { warn: true }); return; }
+      if (state.mediaType === 'image') renderOnce();
+      try {
+        // Passing a Promise keeps Safari's "user gesture" requirement happy.
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': PF.download.canvasToBlob(refs.canvas, 'image/png') })]);
+        PF.sketch.toast('Copied. Paste it anywhere.');
+      } catch (e) {
+        PF.sketch.toast('Couldn’t copy. Your browser blocked clipboard access.', { warn: true });
+      }
+    }
+
+    async function saveFrame() {
+      const blob = await PF.download.canvasToBlob(refs.canvas, 'image/png');
+      const t = refs.video.currentTime.toFixed(1).replace('.', '_');
+      PF.download.blob(blob, `${fileBase()}-frame-${t}s.png`);
+      PF.sketch.toast('Saved this frame as PNG.');
+    }
+
+    /**
+     * PROBLEM: there's no server-side encoder here, so a lossless trim isn't
+     * possible. SOLUTION: play the trimmed range back in real time and
+     * re-encode it live via MediaRecorder. The continuous render loop
+     * already redraws the effected frame onto the canvas every frame, so
+     * export only has to play the video and capture the canvas stream.
+     */
+    async function exportVideo() {
+      if (!state.exportFeatureSupported || state.exporting) return;
+      ensureAudioGraph();
+      if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
+
+      state.exporting = true;
+      refs.btnExport.disabled = true;
+      refs.btnExportMenu.disabled = true;
+
+      const canvasStream = refs.canvas.captureStream(30);
+      const destNode = state.audioCtx.createMediaStreamDestination();
+      state.gainNode.connect(destNode);
+
+      const mixed = new MediaStream([...canvasStream.getVideoTracks(), ...destNode.stream.getAudioTracks()]);
+      const mimeType = pickSupportedMimeType();
+      const recorder = new MediaRecorder(mixed, { mimeType });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+
+      refs.video.currentTime = state.trimStart;
+      refs.video.muted = false;
+      recorder.start();
+      await refs.video.play().catch(() => {});
+      setPlayIcon(true);
+
+      const span = Math.max(0.1, state.trimEnd - state.trimStart);
+      (function checkEnd() {
+        const pct = Math.min(100, Math.round(((refs.video.currentTime - state.trimStart) / span) * 100));
+        refs.exportLabel.textContent = `Recording ${pct}%`;
+        if (refs.video.currentTime >= state.trimEnd || refs.video.ended) {
+          refs.video.pause();
+          recorder.stop();
+        } else {
+          requestAnimationFrame(checkEnd);
+        }
+      })();
+
+      await stopped;
+      state.gainNode.disconnect(destNode);
+      PF.download.blob(new Blob(chunks, { type: mimeType }), `${fileBase()}.webm`);
+      PF.sketch.toast('Saved ' + fileBase() + '.webm');
+
+      state.exporting = false;
+      refs.btnExport.disabled = false;
+      refs.btnExportMenu.disabled = false;
+      updateExportLabel();
+    }
+
+    function doExport() {
+      if (!state.source || refs.btnExport.disabled) return;
+      closeExportMenu();
+      if (state.mediaType === 'video') exportVideo();
+      else exportImage();
+    }
+    refs.btnExport.addEventListener('click', doExport);
+
+    // Export options menu
+    function buildExportMenu() {
+      const m = refs.exportMenu;
+      m.innerHTML = '';
+      const item = (html, onClick, extra) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'menu-item'; b.innerHTML = html;
+        if (extra) Object.entries(extra).forEach(([k, v]) => b.setAttribute(k, v));
+        b.addEventListener('click', () => { onClick(); });
+        m.appendChild(b);
+        return b;
+      };
+      if (state.mediaType === 'video') {
+        item(ic('camera') + '<span>Save this frame as PNG</span>', () => { closeExportMenu(); saveFrame(); });
+        if (canCopyImage) item(ic('copy') + '<span>Copy this frame</span>', () => { closeExportMenu(); copyImage(); });
+        if (!state.exportFeatureSupported) {
+          const note = document.createElement('p'); note.className = 'menu-note';
+          note.textContent = 'This browser can’t record video, so WebM export is off. Frames still work.';
+          m.appendChild(note);
+        }
+      } else {
+        const head = document.createElement('p'); head.className = 'menu-note'; head.textContent = 'Save as';
+        m.appendChild(head);
+        Object.keys(FORMATS).forEach((k) => {
+          item(`<span class="menu-check">${state.format === k ? '✓' : ''}</span><span>${FORMATS[k].label}</span>`, () => {
+            state.format = k;
+            updateExportLabel();
+            buildExportMenu();
+          }, { role: 'menuitemradio', 'aria-checked': state.format === k ? 'true' : 'false' });
+        });
+        const hr = document.createElement('hr'); m.appendChild(hr);
+        if (canCopyImage) item(ic('copy') + '<span>Copy to clipboard</span>', () => { closeExportMenu(); copyImage(); });
+      }
+    }
+    function openExportMenu() {
+      buildExportMenu();
+      refs.exportMenu.hidden = false;
+      refs.btnExportMenu.setAttribute('aria-expanded', 'true');
+      const first = refs.exportMenu.querySelector('button');
+      if (first) first.focus();
+    }
+    function closeExportMenu() {
+      refs.exportMenu.hidden = true;
+      refs.btnExportMenu.setAttribute('aria-expanded', 'false');
+    }
+    refs.btnExportMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (refs.exportMenu.hidden) openExportMenu(); else closeExportMenu();
+    });
+    document.addEventListener('click', (e) => {
+      if (!refs.exportMenu.hidden && !e.target.closest('.export-group')) closeExportMenu();
+    });
+
+    // --- File loading ---------------------------------------------------------------------------
     const acceptParts = [];
-    if (mod.accepts.includes('image')) acceptParts.push('image/png', 'image/jpeg', 'image/webp');
-    if (mod.accepts.includes('video')) acceptParts.push('video/mp4', 'video/webm');
+    if (mod.accepts.includes('image')) acceptParts.push('image/png', 'image/jpeg', 'image/webp', 'image/gif');
+    if (mod.accepts.includes('video')) acceptParts.push('video/mp4', 'video/webm', 'video/quicktime');
     refs.fileInput.accept = acceptParts.join(',');
 
+    function setImageSource(drawable, w, h) {
+      if (Math.max(w, h) > MAX_IMAGE_DIM) {
+        const s = MAX_IMAGE_DIM / Math.max(w, h);
+        w = Math.round(w * s); h = Math.round(h * s);
+      }
+      const src = document.createElement('canvas');
+      src.width = w; src.height = h;
+      src.getContext('2d').drawImage(drawable, 0, 0, w, h);
+      if (!refs.video.paused) refs.video.pause();
+      state.source = src;
+      state.mediaType = 'image';
+      refs.canvas.width = w;
+      refs.canvas.height = h;
+    }
+
+    async function loadVideo(file) {
+      // Deliberately not revoking the old object URL until a new one
+      // replaces it: a <video> keeps reading from src while it plays/seeks.
+      if (refs.video.src && refs.video.src.startsWith('blob:')) URL.revokeObjectURL(refs.video.src);
+      refs.video.src = URL.createObjectURL(file);
+      await new Promise((resolve, reject) => {
+        refs.video.onloadedmetadata = resolve;
+        refs.video.onerror = () => reject(new Error('This video format can’t be decoded by your browser.'));
+      });
+      let w = refs.video.videoWidth, h = refs.video.videoHeight;
+      if (Math.max(w, h) > MAX_VIDEO_DIM) {
+        const s = MAX_VIDEO_DIM / Math.max(w, h);
+        w = Math.round(w * s); h = Math.round(h * s);
+      }
+      refs.canvas.width = w;
+      refs.canvas.height = h;
+      state.source = refs.video;
+      state.mediaType = 'video';
+      state.duration = refs.video.duration;
+      state.trimStart = 0;
+      state.trimEnd = state.duration;
+      [refs.rScrub, refs.rTrimStart, refs.rTrimEnd].forEach((el) => { el.max = Math.round(state.duration * 10); });
+      refs.rTrimStart.value = 0;
+      refs.rTrimEnd.value = Math.round(state.duration * 10);
+      syncTrimReadouts();
+      refs.video.currentTime = 0;
+    }
+
+    function showWorkspace(label) {
+      const isVideo = state.mediaType === 'video';
+      refs.empty.hidden = true;
+      refs.viewport.hidden = false;
+      refs.hud.hidden = false;
+      refs.timeline.hidden = !isVideo;
+      refs.btnSplit.disabled = false;
+      refs.btnExport.disabled = isVideo ? !state.exportFeatureSupported : false;
+      refs.btnExportMenu.disabled = false;
+      refs.hudInfo.textContent = `${label}, ${refs.canvas.width} × ${refs.canvas.height} px`;
+      updateExportLabel();
+      state.fitMode = true;
+      applyTransform();
+      applySplit();
+      renderOnce();
+      refs.btnExport.focus({ preventScroll: true });
+    }
+
     async function handleFile(file) {
+      if (!file) return;
       const isVideo = file.type.startsWith('video/');
       const isImage = file.type.startsWith('image/');
-      if (!isVideo && !isImage) { alert('Please choose an image or video file.'); return; }
-      if (isVideo && !mod.accepts.includes('video')) { alert(mod.name + ' doesn\u2019t support video.'); return; }
-      if (isImage && !mod.accepts.includes('image')) { alert(mod.name + ' doesn\u2019t support still images.'); return; }
-
-      state.mediaType = isVideo ? 'video' : 'image';
-      if (isVideo) await loadVideo(file, state, refs);
-      else await loadImage(file, state, refs);
-
-      refs.dropzone.style.display = 'none';
-      refs.canvasWrap.style.display = '';
-      refs.rail.style.display = '';
-      refs.timeline.style.display = isVideo ? '' : 'none';
-      refs.btnReset.disabled = false;
-      refs.btnExport.disabled = isVideo ? !state.exportFeatureSupported : false;
-      refs.btnExport.textContent = isVideo ? 'Export WebM' : 'Export PNG';
-
-      renderOnce(mod, state, refs);
+      if (!isVideo && !isImage) { PF.sketch.toast('That file isn’t an image or video. Try a PNG, JPG, WebP, MP4 or WebM.', { warn: true }); return; }
+      if (isVideo && !mod.accepts.includes('video')) { PF.sketch.toast(mod.name + ' works on still images only.', { warn: true }); return; }
+      if (isImage && !mod.accepts.includes('image')) { PF.sketch.toast(mod.name + ' works on video only.', { warn: true }); return; }
+      try {
+        if (isVideo) {
+          await loadVideo(file);
+        } else {
+          const img = await PF.canvas.loadImageFile(file);
+          setImageSource(img, img.naturalWidth, img.naturalHeight);
+        }
+        showWorkspace(file.name.length > 28 ? file.name.slice(0, 25) + '…' : file.name);
+      } catch (err) {
+        PF.sketch.toast((err && err.message) || 'Couldn’t open that file.', { warn: true });
+      }
     }
+
+    async function loadSample() {
+      // Wait for the handwriting font so the doodle's caption renders in it.
+      if (document.fonts && document.fonts.load) {
+        try { await document.fonts.load('700 30px Kalam'); } catch (e) { /* fall back silently */ }
+      }
+      const c = document.createElement('canvas');
+      c.width = 1200; c.height = 900;
+      PF.sketch.drawDoodle(c.getContext('2d'), c.width, c.height);
+      setImageSource(c, c.width, c.height);
+      showWorkspace('Sample doodle');
+    }
+
     PF.dom.wireFileDrop(refs.dropzone, refs.fileInput, handleFile);
+    refs.btnSample.addEventListener('click', loadSample);
+    refs.btnOpen.addEventListener('click', () => refs.fileInput.click());
 
-    // --- Reset ----------------------------------------------------------------------
-    refs.btnReset.addEventListener('click', () => {
-      if (!confirm('Reset all settings for this effect?')) return;
-      mod.params.forEach((p) => { state.params[p.key] = p.default; });
-      syncControlsToParams(mod, state, refs);
-      requestPreview();
+    // Drop a new file anywhere on the stage, even once something is loaded.
+    let dragDepth = 0;
+    refs.stage.addEventListener('dragenter', (e) => {
+      if (!state.source || !e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+      dragDepth++;
+      refs.dropVeil.hidden = false;
+    });
+    refs.stage.addEventListener('dragleave', () => {
+      if (--dragDepth <= 0) { dragDepth = 0; refs.dropVeil.hidden = true; }
+    });
+    refs.stage.addEventListener('dragover', (e) => { if (state.source) e.preventDefault(); });
+    refs.stage.addEventListener('drop', (e) => {
+      if (!state.source) return;
+      e.preventDefault();
+      dragDepth = 0;
+      refs.dropVeil.hidden = true;
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handleFile(f);
     });
 
-    // --- Export -----------------------------------------------------------------------
-    refs.btnExport.addEventListener('click', () => {
-      if (state.mediaType === 'video') exportVideo(mod, state, refs);
-      else exportImage(mod, state, refs);
+    // Paste an image from the clipboard (screenshots, copied images).
+    window.addEventListener('paste', (e) => {
+      if (isTypingTarget(document.activeElement)) return;
+      const items = (e.clipboardData && e.clipboardData.files) || [];
+      const f = Array.from(items).find((x) => x.type.startsWith('image/') || x.type.startsWith('video/'));
+      if (f) { e.preventDefault(); handleFile(f); }
     });
 
-    // --- Video timeline ------------------------------------------------------------------
+    // --- Tool switcher: carry the image to the next tool --------------------------------------
+    /**
+     * PROBLEM: each tool is its own page, so navigating would normally
+     * drop the user's image and make them pick the file again.
+     * SOLUTION: stash the working-resolution source in sessionStorage as a
+     * data URL right before navigating, and pick it up on the next page's
+     * mount. PNG first (lossless); if that busts the ~5 MB storage quota,
+     * fall back to a high-quality JPEG. Video can't be handed off this way
+     * (its object URL dies with the page), so it simply isn't carried over.
+     */
+    refs.toolSwitch.addEventListener('change', () => {
+      const next = refs.toolSwitch.value;
+      if (state.mediaType === 'image' && state.source) {
+        try {
+          sessionStorage.setItem(HANDOFF_KEY, state.source.toDataURL('image/png'));
+        } catch (e) {
+          try { sessionStorage.setItem(HANDOFF_KEY, state.source.toDataURL('image/jpeg', 0.92)); } catch (e2) { /* too big: skip */ }
+        }
+      }
+      location.href = '../' + next + '/index.html';
+    });
+
+    function pickUpHandoff() {
+      let data = null;
+      try { data = sessionStorage.getItem(HANDOFF_KEY); sessionStorage.removeItem(HANDOFF_KEY); } catch (e) { return; }
+      if (!data || !mod.accepts.includes('image')) return;
+      const img = new Image();
+      img.onload = () => { setImageSource(img, img.naturalWidth, img.naturalHeight); showWorkspace('Carried over'); };
+      img.src = data;
+    }
+
+    // --- Header actions ----------------------------------------------------------------------------
+    refs.btnUndo.addEventListener('click', () => restore(hist.undo()));
+    refs.btnRedo.addEventListener('click', () => restore(hist.redo()));
+    refs.btnRandom.addEventListener('click', randomize);
+    refs.btnShare.addEventListener('click', async () => {
+      const url = buildShareUrl(mod, state.params);
+      try {
+        await navigator.clipboard.writeText(url);
+        PF.sketch.toast('Link copied. It opens ' + mod.name + ' with these exact settings.');
+      } catch (e) {
+        window.prompt('Copy this link:', url);
+      }
+    });
+
+    function openShortcuts() {
+      if (refs.shortcuts.showModal) refs.shortcuts.showModal();
+      else refs.shortcuts.setAttribute('open', '');
+    }
+
+    // --- Video timeline --------------------------------------------------------------------------------
+    function syncTrimReadouts() {
+      refs.vTrimStart.textContent = PF.dom.formatTime(state.trimStart);
+      refs.vTrimEnd.textContent = PF.dom.formatTime(state.trimEnd);
+      PF.sketch.syncRange(refs.rTrimStart);
+      PF.sketch.syncRange(refs.rTrimEnd);
+    }
+    function updateScrubUI() {
+      refs.rScrub.value = Math.round(refs.video.currentTime * 10);
+      PF.sketch.syncRange(refs.rScrub);
+      refs.vScrub.textContent = PF.dom.formatTime(refs.video.currentTime) + ' / ' + PF.dom.formatTime(state.duration);
+    }
+    function setPlayIcon(playing) {
+      refs.btnPlay.innerHTML = ic(playing ? 'pause' : 'play');
+      refs.btnPlay.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    }
+    async function togglePlay() {
+      if (state.mediaType !== 'video' || state.exporting) return;
+      ensureAudioGraph();
+      if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
+      refs.video.muted = false;
+      if (refs.video.paused) {
+        if (refs.video.currentTime < state.trimStart || refs.video.currentTime >= state.trimEnd) refs.video.currentTime = state.trimStart;
+        await refs.video.play().catch(() => {});
+        setPlayIcon(true);
+      } else {
+        refs.video.pause();
+      }
+    }
+
     refs.rScrub.addEventListener('input', () => { refs.video.currentTime = Number(refs.rScrub.value) / 10; });
     refs.rTrimStart.addEventListener('input', () => {
       const val = Math.min(Number(refs.rTrimStart.value) / 10, state.trimEnd - 0.2);
       state.trimStart = Math.max(0, val);
       refs.rTrimStart.value = Math.round(state.trimStart * 10);
       refs.video.currentTime = state.trimStart;
-      syncTrimReadouts(state, refs);
+      syncTrimReadouts();
     });
     refs.rTrimEnd.addEventListener('input', () => {
       const val = Math.max(Number(refs.rTrimEnd.value) / 10, state.trimStart + 0.2);
       state.trimEnd = Math.min(state.duration, val);
       refs.rTrimEnd.value = Math.round(state.trimEnd * 10);
       refs.video.currentTime = Math.max(state.trimStart, state.trimEnd - 0.05);
-      syncTrimReadouts(state, refs);
+      syncTrimReadouts();
     });
     refs.video.addEventListener('timeupdate', () => {
-      if (!state.exporting && refs.video.currentTime >= state.trimEnd) {
-        refs.video.currentTime = state.trimStart;
-      }
+      if (!state.exporting && refs.video.currentTime >= state.trimEnd) refs.video.currentTime = state.trimStart;
     });
-    refs.video.addEventListener('pause', () => { refs.btnPlay.textContent = '\u25B6'; });
-    refs.btnPlay.addEventListener('click', async () => {
-      ensureAudioGraph(state, refs);
-      if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
-      refs.video.muted = false;
-      if (refs.video.paused) {
-        if (refs.video.currentTime < state.trimStart || refs.video.currentTime >= state.trimEnd) refs.video.currentTime = state.trimStart;
-        await refs.video.play().catch(() => {});
-        refs.btnPlay.textContent = '\u23F8';
-      } else {
-        refs.video.pause();
-        refs.btnPlay.textContent = '\u25B6';
-      }
+    refs.video.addEventListener('pause', () => setPlayIcon(false));
+    refs.btnPlay.addEventListener('click', togglePlay);
+
+    // --- Keyboard shortcuts ------------------------------------------------------------------------------
+    document.addEventListener('keydown', (e) => {
+      const mod1 = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+
+      if (mod1 && k === 's') { e.preventDefault(); doExport(); return; }
+      if (mod1 && k === 'o') { e.preventDefault(); refs.fileInput.click(); return; }
+      if (isTypingTarget(e.target)) return;
+      if (mod1 && k === 'z') { e.preventDefault(); restore(e.shiftKey ? hist.redo() : hist.undo()); return; }
+      if (mod1 && k === 'y') { e.preventDefault(); restore(hist.redo()); return; }
+      if (mod1 || e.altKey) return;
+
+      if (e.key === 'Escape') { closeExportMenu(); return; }
+      if (e.key === '?') { openShortcuts(); return; }
+      if (k === 'r') { randomize(); return; }
+      if (!state.source) return;
+      if (k === 's') { toggleSplit(); return; }
+      if (k === 'b' && !e.repeat) { state.peek = true; applySplit(); return; }
+      if (k === 'f') { state.fitMode = true; applyTransform(); return; }
+      if (k === '1') { state.fitMode = false; state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); return; }
+      if (e.key === '+' || e.key === '=') { zoomStep(1); return; }
+      if (e.key === '-' || e.key === '_') { zoomStep(-1); return; }
+      if (e.key === ' ' && state.mediaType === 'video' && e.target.tagName !== 'BUTTON') { e.preventDefault(); togglePlay(); }
+    });
+    document.addEventListener('keyup', (e) => {
+      if (e.key.toLowerCase() === 'b' && state.peek) { state.peek = false; applySplit(); }
     });
 
-    // --- The one continuous loop that drives video preview + export -----------------------
+    // --- The one continuous loop that drives video preview + export --------------------------------------
     function tick(now) {
       if (state.mediaType === 'video') {
-        renderOnce(mod, state, refs, now);
-        updateScrubUI(state, refs);
+        renderOnce(now);
+        if (state.split || state.peek) drawOriginal();
+        updateScrubUI();
       }
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
+
+    // Image mode: the original only needs redrawing when the source
+    // changes, which applySplit() already handles.
+    buildRail();
+    updateHistoryButtons();
+    pickUpHandoff();
   }
 
   return { mount };
