@@ -29,9 +29,9 @@ PF.Effects = {
   // this so it can list every tool without loading all the modules.
   NAMES: {
     'halftone': 'Riso Print',
-    'sketch': 'Sketch',
-    'brushwork': 'Brushwork',
-    'contour': 'Contour',
+    'sketch': 'Ballpoint',
+    'brushwork': 'Ink Wash',
+    'contour': 'Trail Map',
     'dither': 'Pocket LCD',
     'ascii': 'Terminal',
     'spreadsheet': 'Spreadsheet',
@@ -46,7 +46,7 @@ PF.Effects = {
     'blocks': 'Blocks',
     'blobtrace': 'BlobTrace',
     'lens': 'CCTV',
-    'kaleidoscope': 'Kaleidoscope',
+    'kaleidoscope': 'Acid Poster',
     'droste': 'Droste',
     'glass': 'Fluted Glass',
     'relief': 'Relief',
