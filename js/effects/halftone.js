@@ -24,7 +24,7 @@
   }
 
   function apply(ctx, source, w, h, params) {
-    const cell = params.cellSize;
+    const cell = Math.max(3, Math.round(params.cellSize * PF.fx.frameScale(w, h)));
     const cols = Math.max(1, Math.ceil(w / cell));
     const rows = Math.max(1, Math.ceil(h / cell));
 

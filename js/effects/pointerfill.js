@@ -96,7 +96,7 @@
     }
     mctx.putImageData(img, 0, 0);
     mctx.globalCompositeOperation = 'source-in';
-    mctx.fillStyle = getPattern(params.glyph, params.tileSize, params.glyphColor, ctx);
+    mctx.fillStyle = getPattern(params.glyph, Math.max(4, Math.round(params.tileSize * PF.fx.frameScale(w, h))), params.glyphColor, ctx);
     mctx.fillRect(0, 0, w, h);
     mctx.globalCompositeOperation = 'source-over';
 
@@ -107,7 +107,7 @@
   }
 
   function applyShade(ctx, source, w, h, params) {
-    const t = params.tileSize;
+    const t = Math.max(4, Math.round(params.tileSize * PF.fx.frameScale(w, h)));
     const gw = Math.max(1, Math.ceil(w / t)), gh = Math.max(1, Math.ceil(h / t));
     // One averaged pixel per tile: the browser's downscale does the box filter.
     const g = PF.canvas.scratchCanvas(gridCache, gw, gh);

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   index.html: PixelForge landing page.
-  25 free, browser-only effect generators for photos and video. No sign-up,
+  26 free, browser-only effect generators for photos and video. No sign-up,
   no upload to a server: everything runs on-device via the Canvas API.
   Every thumbnail on this page, and the hero demo, is the REAL effect module
   rendered live on a procedural doodle (see js/home.js). See README.md.
@@ -11,7 +11,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PixelForge: a sketchbook of effects for photo &amp; video</title>
-  <meta name="description" content="Twenty-five free, no-signup effect tools for photos and video: halftone, pencil sketch, pixel sort, kaleidoscope, slit-scan, beat-synced pulses and more. Runs entirely in your browser." />
+  <meta name="description" content="Twenty-six free, no-signup effect tools for photos and video: halftone, pencil sketch, pixel sort, kaleidoscope, slit-scan, beat-synced pulses and more. Runs entirely in your browser." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -75,7 +75,7 @@
     <section class="tools container" id="tools">
       <div class="tools-head">
         <h2>Pick a tool</h2>
-        <p>Twenty-five tools. Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
+        <p>Twenty-six tools. Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
       </div>
 
       <div class="tool-group">
@@ -123,6 +123,11 @@
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>Front Page</h4>
             <p>Your picture on a newspaper front page, in nine languages, with match cuts.</p>
+          </a>
+          <a href="tools/callouts/index.html" class="tool-card card" data-effect="callouts">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Callouts</h4>
+            <p>Numbered lines pointing at the parts of your picture, like a diagram or a museum plate.</p>
           </a>
           <a href="tools/pointerfill/index.html" class="tool-card card" data-effect="pointerfill">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
@@ -257,6 +262,7 @@
   <script src="js/effects/ascii.js"></script>
   <script src="js/effects/spreadsheet.js"></script>
   <script src="js/effects/frontpage.js"></script>
+  <script src="js/effects/callouts.js"></script>
   <script src="js/effects/pointerfill.js"></script>
   <script src="js/effects/recolor.js"></script>
   <script src="js/effects/glitch.js"></script>

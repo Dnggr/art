@@ -19,7 +19,8 @@
   function defaultsFor(mod) {
     const p = {};
     mod.params.forEach((x) => { p[x.key] = x.default; });
-    return p;
+    // Optional example settings for previews (Callouts shows named points).
+    return Object.assign(p, mod.demo || {});
   }
 
   // A doodle cache per size, so the hero and the cards share base pictures.

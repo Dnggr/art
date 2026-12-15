@@ -17,7 +17,7 @@
   const tinyCache = {};
 
   function apply(ctx, source, w, h, params) {
-    const cell = params.cellSize;
+    const cell = Math.max(3, Math.round(params.cellSize * PF.fx.frameScale(w, h)));
     const cols = Math.max(1, Math.round(w / cell));
     const rows = Math.max(1, Math.round(h / cell));
 
@@ -29,7 +29,7 @@
     const data = tctx.getImageData(0, 0, cols, rows).data;
 
     ctx.clearRect(0, 0, w, h);
-    const gap = params.gap;
+    const gap = Math.min(params.gap, cell * 0.4);
     const bevelAlpha = (params.bevel / 100) * 0.55; // capped so it never fully blows out to black/white
 
     for (let gy = 0; gy < rows; gy++) {

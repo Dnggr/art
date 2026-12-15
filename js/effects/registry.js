@@ -19,7 +19,7 @@ PF.Effects = {
   // Tool groups, in display order. Shared by the home page sections and
   // the editor's tool switcher, so a tool always sits in the same place.
   GROUPS: [
-    { name: 'Print and paper', ids: ['halftone', 'sketch', 'brushwork', 'contour', 'dither', 'ascii', 'spreadsheet', 'frontpage', 'pointerfill', 'recolor'] },
+    { name: 'Print and paper', ids: ['halftone', 'sketch', 'brushwork', 'contour', 'dither', 'ascii', 'spreadsheet', 'frontpage', 'callouts', 'pointerfill', 'recolor'] },
     { name: 'Pixels and glitches', ids: ['glitch', 'pixelsort', 'gridsplit', 'cells', 'blocks', 'blobtrace'] },
     { name: 'Lenses, time and rhythm', ids: ['lens', 'kaleidoscope', 'droste', 'glass', 'relief', 'blur-studio', 'slitscan', 'timestack', 'pulsesync'] },
   ],
@@ -36,6 +36,7 @@ PF.Effects = {
     'ascii': 'ASCII',
     'spreadsheet': 'Spreadsheet',
     'frontpage': 'Front Page',
+    'callouts': 'Callouts',
     'pointerfill': 'PointerFill',
     'recolor': 'ReColor',
     'glitch': 'Glitch',

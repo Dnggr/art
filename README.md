@@ -2,7 +2,7 @@
 
 **A sketchbook of effects for your photos and videos.**
 
-Twenty-five free, browser-based effect tools. Drop in an image or a clip, pick an
+Twenty-six free, browser-based effect tools. Drop in an image or a clip, pick an
 effect, tweak it live, export. No sign-up, no server upload, no watermark.
 Every effect runs on your own device using the Canvas, `MediaRecorder` and
 Web Audio APIs built into the browser. With no backend doing the work there
@@ -30,6 +30,7 @@ editor. Every tool does one visual thing well.
 | **ASCII** | Live text art in one ink or the source's own colors, with three character sets and a contrast stretch so dim shots still use the full range of characters |
 | **Spreadsheet** | Turns the picture into a filled-in spreadsheet: every cell is a pixel, with column letters, row numbers and a selection box. *Source colors* builds a palette of 2–24 colors from your own picture (median cut); the other palettes are office chart, heatmap, green screen and pastel. Size is set in rows, so detail doesn't depend on resolution. Cells can show their hex value or a number. |
 | **Front Page** | Puts your picture on a newspaper front page with masthead, headline, columns and an issue price, in nine languages (including Japanese, Korean, Arabic right-to-left and Hindi). It can cut between languages on a beat for a match-cut loop. Type your own masthead and headline. |
+| **Callouts** | Numbered leader lines from parts of the picture to labels, like a diagram or a museum plate. Tap the picture to place up to 12 points (tap again to remove), type their names in order, and choose editorial, technical or hand-drawn marker style, labels in the margins or on the picture, a key, a title, and numbering as 1 2 3, 01 02, A B C or i ii iii. With no points placed it picks the most detailed spots itself, and follows them smoothly on video. Lines can draw themselves in, on a 5-second loop, for reels. |
 | **PointerFill** | Rebuilds the picture from a grid of tiny glyphs. *Shade* sizes each glyph by brightness and turns the pointers to follow the picture's edges. *Mask* is a hard black/white cut with an automatic (Otsu) threshold. |
 | **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
 
@@ -58,7 +59,7 @@ editor. Every tool does one visual thing well.
 | **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
 | **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack or a song you add |
 
-All 25 accept **images and video**. Video re-renders every frame live and
+All 26 accept **images and video**. Video re-renders every frame live and
 exports with its audio, as **MP4** where the browser can record it (current
 Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
 Slit-Scan, Time Stack, Front Page cuts, reshuffling Grid Split, drifting
@@ -120,6 +121,30 @@ artist's sketchbook.
 
 All design tokens live in `css/variables.css`, so you can re-theme the whole app by editing that one file.
 
+## Limits
+
+Everything runs on the visitor's device, so the limits protect their
+browser (memory, crashed tabs, exports that run for ages in real time),
+not a server. They live in one `LIMITS` object at the top of
+`js/studio-engine.js`, are listed in small print on every tool's start
+screen, and each one says what to do instead when you hit it.
+
+| Limit | Value | Why |
+|---|---|---|
+| Image file | 50 MB | Bigger files are almost always uncompressed scans or RAW exports |
+| Image size | 100 megapixels | A decoded 100 MP image is ~400 MB of pixels; working size is capped at 1800px anyway |
+| Video file | 500 MB | Browsers hold the whole file in memory to seek it |
+| Video length | 10 minutes | Longer clips are refused with a message to trim them first |
+| One export | 3 minutes | Video export plays the range in real time; longer clips open with the trim set to the first 3 minutes, and the trim handles can't span more |
+| Camera recording, song clips | 60 seconds | Recording runs in real time and holds the clip in memory |
+| GIF | 10 seconds | 10 fps at up to 400px; longer GIFs get too big for chat apps |
+| Song | 50 MB | |
+
+Size settings (dot spacing, character and tile size, brick size) are tuned
+for a ~900px frame. On smaller frames, such as a 540px phone clip, they
+scale down (to no less than half), so a clip looks like the photo it came
+from instead of twice as coarse.
+
 ## Quick start
 
 There's no build step. Open `index.html` directly, or serve the folder:
@@ -158,7 +183,7 @@ pixelforge/
 │   │   └── fx.js                 # Shared effect helpers: seeded RNG and hash, color ramps, cached pixel reads, frame history, AutoLight, tone stretch
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
-│   │   └── <effect>.js           # One file per effect (25 total)
+│   │   └── <effect>.js           # One file per effect (26 total)
 │   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
@@ -195,6 +220,11 @@ Optional schema fields:
 | `animated` | `true` or `(params) => boolean`. While true, still images are redrawn every frame, and the export menu offers a recorded clip. |
 | `wantsAudio` | The engine attaches an `AnalyserNode` to the video's sound, adds the *Soundtrack* section for a song, and fills `info.audio` (`active`, `level`, `bass`, `mid`, `treble`, each 0–1) every frame |
 | `note` | A short how-to shown as a sticky note at the top of the settings rail |
+| `pins` | `{ key, max, map(nx, ny, w, h, params) }`. Taps on the picture add or remove points, stored in the hidden text param `key` as `"x,y;x,y"`, so undo, share links and remembered settings cover them. `map` turns a tap's position on the canvas (0–1) into a position on the picture, or `null` if the tap missed it. The rail gets a "points placed / Remove last / Clear points" row. Used by Callouts. |
+| `demo` | Settings used only for the home-page preview (Callouts uses it to show named points on the doodle) |
+
+A param with `hidden: true` is kept in settings, undo and share links but
+gets no control in the rail.
 
 `info.isStatic` is `true` for still images, which lets time-based effects
 like Slit-Scan and Time Stack supply their own motion.

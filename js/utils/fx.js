@@ -211,5 +211,25 @@ PF.fx = (function () {
     return L;
   }
 
-  return { hexToRgb, hash, rng, ramp, THERMAL, lum, readSource, softRead, FrameHistory, AutoLight, stretchTones };
+  /**
+   * Size params (dot spacing, character size...) are tuned for a ~900px
+   * frame. A 540px phone clip would otherwise get the same pixel sizes and
+   * look twice as coarse, so small frames scale them down (never below
+   * half, never up).
+   */
+  function frameScale(w, h) {
+    return Math.min(1, Math.max(0.5, Math.min(w, h) / 900));
+  }
+
+  /** "0.412,0.300;0.550,0.610" <-> [[0.412, 0.3], [0.55, 0.61]] (pin positions, 0..1). */
+  function parsePins(str) {
+    if (!str) return [];
+    return String(str).split(';').map((pair) => pair.split(',').map(Number))
+      .filter((p) => p.length === 2 && p.every((v) => Number.isFinite(v) && v >= 0 && v <= 1));
+  }
+  function formatPins(list) {
+    return list.map((p) => p[0].toFixed(3) + ',' + p[1].toFixed(3)).join(';');
+  }
+
+  return { hexToRgb, hash, rng, ramp, THERMAL, lum, readSource, softRead, FrameHistory, AutoLight, stretchTones, frameScale, parsePins, formatPins };
 })();

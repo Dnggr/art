@@ -30,6 +30,24 @@ PF.Studio = (function () {
   const MAX_IMAGE_DIM = 1800; // images are event-driven, can afford a larger working size
   const MAX_VIDEO_DIM = 720;  // video re-runs the effect every frame, so this stays smaller
   const HANDOFF_KEY = 'pf:handoff';
+
+  /*
+   * Hard limits, all in one place. Everything runs on the visitor's own
+   * device, so these protect their browser (memory, tab crashes, exports
+   * that run for ages in real time), not a server. Each one is enforced
+   * with a message that says what to do instead, and the start screen
+   * lists them.
+   */
+  const LIMITS = {
+    imageMB: 50,           // file size
+    imageMegapixels: 100,  // decoded size; a 100 MP photo is ~400 MB of pixels
+    videoMB: 500,
+    videoMinutes: 10,      // longest clip that opens
+    exportSeconds: 180,    // longest range exported at once (export runs in real time)
+    recordSeconds: 60,     // camera recordings and song clips
+    gifSeconds: 10,
+    songMB: 50,
+  };
   const ic = (n) => PF.sketch.icon(n);
 
   const FORMATS = {
@@ -176,6 +194,7 @@ PF.Studio = (function () {
                 <button class="btn" id="btn-sample">Try the sample doodle</button>
                 <span class="empty-hint">or paste with <kbd>${mod1}</kbd> <kbd>V</kbd></span>
               </div>
+              <p class="limits-note">Limits: images up to ${LIMITS.imageMB} MB${mod.accepts.includes('video') ? `, videos up to ${LIMITS.videoMB} MB and ${LIMITS.videoMinutes} minutes. Video exports up to ${LIMITS.exportSeconds / 60} minutes at a time, GIFs up to ${LIMITS.gifSeconds} seconds` : ''}.</p>
             </section>
 
             <div class="viewport" id="viewport" hidden>
@@ -512,6 +531,7 @@ PF.Studio = (function () {
     }
 
     function syncControls() {
+      if (mod.pins) updatePinsRow();
       mod.params.forEach((p) => {
         const el = refs.controlEls[p.key];
         if (!el) return;
@@ -573,7 +593,9 @@ PF.Studio = (function () {
       add.addEventListener('click', () => input.click());
       input.addEventListener('change', async () => {
         const f = input.files && input.files[0];
+        input.value = '';
         if (!f) return;
+        if (f.size > LIMITS.songMB * 1048576) { PF.sketch.toast(`That song is over ${LIMITS.songMB} MB. Use an MP3 instead.`, { warn: true }); return; }
         if (!state.music) {
           state.music = new Audio();
           state.music.loop = true;
@@ -645,6 +667,51 @@ PF.Studio = (function () {
       return section;
     }
 
+    // --- Pins: tap the picture to place numbered points (Callouts) -------------------------
+    const pinsUI = {};
+    function pinList() { return PF.fx.parsePins(state.params[mod.pins.key]); }
+    function updatePinsRow() {
+      if (!pinsUI.count) return;
+      const n = pinList().length;
+      pinsUI.count.textContent = n ? `${n} point${n === 1 ? '' : 's'} placed (up to ${mod.pins.max})` : 'No points placed: automatic';
+      pinsUI.clear.disabled = !n;
+    }
+    function buildPinsRow() {
+      const section = document.createElement('section'); section.className = 'rail-section pins-row';
+      const count = document.createElement('span'); count.className = 'pins-count';
+      const undoLast = document.createElement('button');
+      undoLast.type = 'button'; undoLast.className = 'btn btn-ghost'; undoLast.textContent = 'Remove last';
+      const clear = document.createElement('button');
+      clear.type = 'button'; clear.className = 'btn btn-ghost'; clear.textContent = 'Clear points';
+      undoLast.addEventListener('click', () => { const l = pinList(); l.pop(); setPins(l); });
+      clear.addEventListener('click', () => setPins([]));
+      section.append(count, undoLast, clear);
+      Object.assign(pinsUI, { count, clear, undoLast });
+      updatePinsRow();
+      return section;
+    }
+    function setPins(list) {
+      setParam(mod.pins.key, PF.fx.formatPins(list));
+      commit();
+      updatePinsRow();
+    }
+    function handlePinTap(e) {
+      const r = refs.canvas.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+      const w = refs.canvas.width, h = refs.canvas.height;
+      const m = mod.pins.map(nx, ny, w, h, state.params);
+      if (!m) { PF.sketch.toast('Tap on the picture itself to place a point.'); return; }
+      const list = pinList();
+      // Tapping an existing point removes it (within ~4% of the frame).
+      const hit = list.findIndex((p) => Math.hypot((p[0] - m[0]) * w, (p[1] - m[1]) * h) < Math.max(w, h) * 0.04);
+      if (hit >= 0) { list.splice(hit, 1); setPins(list); PF.sketch.toast(`Point ${hit + 1} removed.`); return; }
+      if (list.length >= mod.pins.max) { PF.sketch.toast(`Up to ${mod.pins.max} points. Tap one to remove it first.`, { warn: true }); return; }
+      list.push(m);
+      setPins(list);
+      PF.sketch.toast(`Point ${list.length} placed. Tap it again to remove it.`);
+    }
+
     function buildRail() {
       refs.rail.innerHTML = '';
       refs.controlEls = {};
@@ -690,6 +757,7 @@ PF.Studio = (function () {
       while (i < mod.params.length) {
         const p = mod.params[i];
         const next = mod.params[i + 1];
+        if (p.hidden) { i += 1; continue; }
         if (p.type === 'color' && next && next.type === 'color') {
           const pair = document.createElement('div'); pair.className = 'param-color-pair';
           pair.append(renderControl(p), renderControl(next));
@@ -701,6 +769,8 @@ PF.Studio = (function () {
         }
       }
       refs.rail.appendChild(controls);
+
+      if (mod.pins) refs.rail.insertBefore(buildPinsRow(), controls);
 
       const foot = document.createElement('div'); foot.className = 'rail-foot';
       const reset = document.createElement('button');
@@ -813,7 +883,12 @@ PF.Studio = (function () {
       state.panY = pan.py + dy;
       applyTransform();
     });
-    const endPan = () => { pan = null; refs.viewport.classList.remove('panning'); };
+    const endPan = (e) => {
+      const tap = pan && !pan.moved;
+      pan = null;
+      refs.viewport.classList.remove('panning');
+      if (tap && e && e.type === 'pointerup' && mod.pins && state.source && !state.split) handlePinTap(e);
+    };
     refs.viewport.addEventListener('pointerup', endPan);
     refs.viewport.addEventListener('pointercancel', endPan);
 
@@ -1151,8 +1226,8 @@ PF.Studio = (function () {
       const timer = setInterval(() => {
         const secs = (performance.now() - t0) / 1000;
         refs.exportLabel.textContent = 'Stop ' + PF.dom.formatTime(secs);
-        refs.liveLabel.textContent = 'Recording ' + PF.dom.formatTime(secs) + ' / 1:00';
-        if (secs >= 60 && rec.state === 'recording') rec.stop();
+        refs.liveLabel.textContent = 'Recording ' + PF.dom.formatTime(secs) + ' / ' + PF.dom.formatTime(LIMITS.recordSeconds);
+        if (secs >= LIMITS.recordSeconds && rec.state === 'recording') rec.stop();
       }, 250);
       rec.onstop = () => {
         clearInterval(timer);
@@ -1206,7 +1281,7 @@ PF.Studio = (function () {
       const fromVideo = state.mediaType === 'video' && !state.live;
       let span = seconds;
       if (fromVideo) {
-        span = Math.min(10, Math.max(0.2, state.trimEnd - state.trimStart));
+        span = Math.min(LIMITS.gifSeconds, Math.max(0.2, state.trimEnd - state.trimStart));
         refs.video.currentTime = state.trimStart;
         await refs.video.play().catch(() => {});
         setPlayIcon(true);
@@ -1259,7 +1334,7 @@ PF.Studio = (function () {
       };
       if (state.mediaType === 'video') {
         if (state.live) item(ic('download') + '<span>Record 5 seconds as GIF</span>', () => { closeExportMenu(); exportGif(5); });
-        else item(ic('download') + '<span>Save as GIF (up to 10 s of the trim)</span>', () => { closeExportMenu(); exportGif(10); });
+        else item(ic('download') + `<span>Save as GIF (up to ${LIMITS.gifSeconds} s of the trim)</span>`, () => { closeExportMenu(); exportGif(LIMITS.gifSeconds); });
         item(ic('camera') + '<span>Save this frame as PNG</span>', () => { closeExportMenu(); saveFrame(); });
         if (canCopyImage) item(ic('copy') + '<span>Copy this frame</span>', () => { closeExportMenu(); copyImage(); });
         if (!state.exportFeatureSupported) {
@@ -1282,7 +1357,7 @@ PF.Studio = (function () {
         if (isAnimated() && state.exportFeatureSupported) {
           const ext = videoExt().toUpperCase();
           if (state.music && isFinite(state.music.duration)) {
-            const secs = Math.max(1, Math.min(60, Math.round(state.music.duration)));
+            const secs = Math.max(1, Math.min(LIMITS.recordSeconds, Math.round(state.music.duration)));
             item(ic('camera') + `<span>Record ${secs} s with the song as ${ext}</span>`, () => { closeExportMenu(); recordClip(secs, true); });
           }
           item(ic('camera') + `<span>Record 6 seconds as ${ext}</span>`, () => { closeExportMenu(); recordClip(6, false); });
@@ -1351,17 +1426,33 @@ PF.Studio = (function () {
       state.source = refs.video;
       state.mediaType = 'video';
       state.duration = refs.video.duration;
+      if (!isFinite(state.duration) || state.duration > LIMITS.videoMinutes * 60) {
+        refs.video.removeAttribute('src');
+        throw new Error(isFinite(state.duration)
+          ? `That video is ${Math.round(state.duration / 60)} minutes long. The limit is ${LIMITS.videoMinutes}: trim it first.`
+          : 'That video has no fixed length, so it can’t be opened.');
+      }
       state.trimStart = 0;
-      state.trimEnd = state.duration;
+      state.trimEnd = Math.min(state.duration, LIMITS.exportSeconds);
+      if (state.duration > LIMITS.exportSeconds) {
+        PF.sketch.toast(`Exports are limited to ${LIMITS.exportSeconds / 60} minutes, so the trim is set to the first ${LIMITS.exportSeconds / 60}. Move it to choose another part.`);
+      }
       [refs.rScrub, refs.rTrimStart, refs.rTrimEnd].forEach((el) => { el.max = Math.round(state.duration * 10); });
       refs.rTrimStart.value = 0;
-      refs.rTrimEnd.value = Math.round(state.duration * 10);
+      refs.rTrimEnd.value = Math.round(state.trimEnd * 10);
       syncTrimReadouts();
       refs.video.currentTime = 0;
     }
 
     function showWorkspace(label) {
       const isVideo = state.mediaType === 'video';
+      // Points placed on a previous picture would land in the wrong spots.
+      // Clearing is one undoable step, so Undo brings them back if wanted.
+      if (mod.pins && PF.fx.parsePins(state.params[mod.pins.key]).length) {
+        state.params[mod.pins.key] = '';
+        commit();
+        updatePinsRow();
+      }
       refs.empty.hidden = true;
       refs.viewport.hidden = false;
       refs.hud.hidden = false;
@@ -1386,11 +1477,17 @@ PF.Studio = (function () {
       if (!isVideo && !isImage) { PF.sketch.toast('That file isn’t an image or video. Try a PNG, JPG, WebP, MP4 or WebM.', { warn: true }); return; }
       if (isVideo && !mod.accepts.includes('video')) { PF.sketch.toast(mod.name + ' works on still images only.', { warn: true }); return; }
       if (isImage && !mod.accepts.includes('image')) { PF.sketch.toast(mod.name + ' works on video only.', { warn: true }); return; }
+      const mb = file.size / 1048576;
+      if (isImage && mb > LIMITS.imageMB) { PF.sketch.toast(`That image is ${mb.toFixed(0)} MB. The limit is ${LIMITS.imageMB} MB: save a smaller copy or a JPG and try again.`, { warn: true }); return; }
+      if (isVideo && mb > LIMITS.videoMB) { PF.sketch.toast(`That video is ${mb.toFixed(0)} MB. The limit is ${LIMITS.videoMB} MB: trim or compress it first.`, { warn: true }); return; }
       try {
         if (isVideo) {
           await loadVideo(file);
         } else {
           const img = await PF.canvas.loadImageFile(file);
+          if (img.naturalWidth * img.naturalHeight > LIMITS.imageMegapixels * 1e6) {
+            throw new Error(`That image is ${Math.round(img.naturalWidth * img.naturalHeight / 1e6)} megapixels. The limit is ${LIMITS.imageMegapixels}: resize it first.`);
+          }
           setImageSource(img, img.naturalWidth, img.naturalHeight);
         }
         showWorkspace(file.name.length > 28 ? file.name.slice(0, 25) + '…' : file.name);
@@ -1534,14 +1631,14 @@ PF.Studio = (function () {
     refs.rScrub.addEventListener('input', () => { refs.video.currentTime = Number(refs.rScrub.value) / 10; });
     refs.rTrimStart.addEventListener('input', () => {
       const val = Math.min(Number(refs.rTrimStart.value) / 10, state.trimEnd - 0.2);
-      state.trimStart = Math.max(0, val);
+      state.trimStart = Math.max(0, val, state.trimEnd - LIMITS.exportSeconds);
       refs.rTrimStart.value = Math.round(state.trimStart * 10);
       refs.video.currentTime = state.trimStart;
       syncTrimReadouts();
     });
     refs.rTrimEnd.addEventListener('input', () => {
       const val = Math.max(Number(refs.rTrimEnd.value) / 10, state.trimStart + 0.2);
-      state.trimEnd = Math.min(state.duration, val);
+      state.trimEnd = Math.min(state.duration, val, state.trimStart + LIMITS.exportSeconds);
       refs.rTrimEnd.value = Math.round(state.trimEnd * 10);
       refs.video.currentTime = Math.max(state.trimStart, state.trimEnd - 0.05);
       syncTrimReadouts();
@@ -1599,6 +1696,7 @@ PF.Studio = (function () {
     // Image mode: the original only needs redrawing when the source
     // changes, which applySplit() already handles.
     buildRail();
+    if (mod.pins) refs.viewport.classList.add('pins-mode');
     updateHistoryButtons();
     pickUpHandoff();
   }
