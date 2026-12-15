@@ -30,7 +30,7 @@ editor. Every tool does one visual thing well.
 | **ASCII** | Live text art in one ink or the source's own colors, with three character sets and a contrast stretch so dim shots still use the full range of characters |
 | **Spreadsheet** | Turns the picture into a filled-in spreadsheet: every cell is a pixel, with column letters, row numbers and a selection box. *Source colors* builds a palette of 2–24 colors from your own picture (median cut); the other palettes are office chart, heatmap, green screen and pastel. Size is set in rows, so detail doesn't depend on resolution. Cells can show their hex value or a number. |
 | **Front Page** | Puts your picture on a newspaper front page with masthead, headline, columns and an issue price, in nine languages (including Japanese, Korean, Arabic right-to-left and Hindi). It can cut between languages on a beat for a match-cut loop. Type your own masthead and headline. |
-| **Callouts** | Numbered leader lines from parts of the picture to labels, like a diagram or a museum plate. Tap the picture to place up to 12 points (tap again to remove), type their names in order, and choose editorial, technical or hand-drawn marker style, labels in the margins or on the picture, a key, a title, and numbering as 1 2 3, 01 02, A B C or i ii iii. With no points placed it picks the most detailed spots itself, and follows them smoothly on video. Lines can draw themselves in, on a 5-second loop, for reels. |
+| **Callouts** | Numbered markers on the parts of your picture. The default look is a cyberpunk HUD: the picture is graded through a dark-to-neon ramp (driven by the three color pickers) with a red/blue channel split, scanlines and a vignette; glowing lines run to clipped number tags (01 02 03), points get targeting brackets that pulse on video, and tags flicker now and then. Tap the picture to place up to 12 points (tap again to remove), or let it pick the most detailed spots and follow them on video. Presets: neon hud, acid signal (animated), blackout, plus the printed looks: museum plate, blueprint, hand notes and reel intro. Names are optional (beside the numbers or in a key). |
 | **PointerFill** | Rebuilds the picture from a grid of tiny glyphs. *Shade* sizes each glyph by brightness and turns the pointers to follow the picture's edges. *Mask* is a hard black/white cut with an automatic (Otsu) threshold. |
 | **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
 
@@ -221,7 +221,7 @@ Optional schema fields:
 | `wantsAudio` | The engine attaches an `AnalyserNode` to the video's sound, adds the *Soundtrack* section for a song, and fills `info.audio` (`active`, `level`, `bass`, `mid`, `treble`, each 0–1) every frame |
 | `note` | A short how-to shown as a sticky note at the top of the settings rail |
 | `pins` | `{ key, max, map(nx, ny, w, h, params) }`. Taps on the picture add or remove points, stored in the hidden text param `key` as `"x,y;x,y"`, so undo, share links and remembered settings cover them. `map` turns a tap's position on the canvas (0–1) into a position on the picture, or `null` if the tap missed it. The rail gets a "points placed / Remove last / Clear points" row. Used by Callouts. |
-| `demo` | Settings used only for the home-page preview (Callouts uses it to show named points on the doodle) |
+| `demo` | Settings used only for the home-page preview (Callouts uses it to place points on the doodle) |
 
 A param with `hidden: true` is kept in settings, undo and share links but
 gets no control in the rail.

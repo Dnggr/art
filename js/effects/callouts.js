@@ -18,6 +18,11 @@
  * jump around between similar-looking spots.
  * SOLUTION: re-detect every 8 frames, match each tracked point to its
  * nearest new detection, and ease toward it, so callouts glide.
+ *
+ * The default look is a neon HUD: the picture is graded through a
+ * dark-to-accent-to-ink ramp (so the color pickers drive the grade), with
+ * a small red/blue channel split, scanlines and a vignette; lines and
+ * number tags glow, and points get targeting brackets.
  */
 (function () {
   const smallCache = {};
@@ -132,6 +137,7 @@
 
   function fontFor(style, fs, bold) {
     if (style === 'marker') return `${bold ? 700 : 400} ${Math.round(fs * 1.15)}px Kalam, 'Patrick Hand', cursive`;
+    if (style === 'neon') return `700 ${Math.round(fs * 0.95)}px ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace`;
     if (style === 'technical') return `${bold ? 700 : 400} ${Math.round(fs * 0.95)}px ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace`;
     return `${bold ? 700 : 400} ${fs}px Georgia, 'Times New Roman', serif`;
   }
@@ -209,6 +215,78 @@
     return best;
   }
 
+  // --- Neon grade -------------------------------------------------------------------------------
+  const gradeCache = {};
+  function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function cyberGrade(ctx, source, rect, params) {
+    const gw = Math.max(1, Math.round(rect.w)), gh = Math.max(1, Math.round(rect.h));
+    const c = PF.canvas.scratchCanvas(gradeCache, gw, gh);
+    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(source, 0, 0, gw, gh);
+    const img = cx.getImageData(0, 0, gw, gh);
+    const src = new Uint8ClampedArray(img.data);
+    const d = img.data;
+    const ink = PF.fx.hexToRgb(params.ink), acc = PF.fx.hexToRgb(params.accent), bg = PF.fx.hexToRgb(params.paper);
+    // Ramp: near-black shadows, accent mids, ink highlights, white peaks.
+    const lut = new Array(256);
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      lut[i] = t < 0.38 ? mix(bg, acc, Math.pow(t / 0.38, 1.3) * 0.85)
+        : t < 0.78 ? mix(mix(bg, acc, 0.85), ink, (t - 0.38) / 0.4)
+        : mix(ink, [255, 255, 255], (t - 0.78) / 0.22 * 0.7);
+    }
+    const split = Math.max(1, Math.round(gw * 0.0035));
+    for (let y = 0; y < gh; y++) {
+      const row = y * gw;
+      for (let x = 0; x < gw; x++) {
+        const p = (row + x) * 4;
+        const pr = (row + Math.min(gw - 1, x + split)) * 4, pb = (row + Math.max(0, x - split)) * 4;
+        const r = src[pr], g = src[p + 1], b = src[pb + 2];
+        let L = r * 0.299 + g * 0.587 + b * 0.114;
+        L = Math.max(0, Math.min(255, (L - 128) * 1.18 + 128)) | 0;
+        const m = lut[L];
+        // Mostly the ramp, a little of the original (split) color for life.
+        d[p] = m[0] * 0.78 + r * 0.22;
+        d[p + 1] = m[1] * 0.78 + g * 0.22;
+        d[p + 2] = m[2] * 0.78 + b * 0.22;
+      }
+    }
+    cx.putImageData(img, 0, 0);
+    ctx.drawImage(c, rect.x, rect.y, rect.w, rect.h);
+    // Scanlines, a faint grid and a vignette.
+    ctx.save();
+    ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
+    const step = Math.max(3, Math.round(rect.h / 260));
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = rect.y; y < rect.y + rect.h; y += step) ctx.fillRect(rect.x, y, rect.w, Math.max(1, step / 3));
+    ctx.strokeStyle = params.ink; ctx.globalAlpha = 0.07; ctx.lineWidth = 1;
+    const cell = rect.w / 12;
+    ctx.beginPath();
+    for (let x = rect.x + cell; x < rect.x + rect.w; x += cell) { ctx.moveTo(x, rect.y); ctx.lineTo(x, rect.y + rect.h); }
+    for (let y = rect.y + cell; y < rect.y + rect.h; y += cell) { ctx.moveTo(rect.x, y); ctx.lineTo(rect.x + rect.w, y); }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const vg = ctx.createRadialGradient(rect.x + rect.w / 2, rect.y + rect.h / 2, Math.min(rect.w, rect.h) * 0.35,
+      rect.x + rect.w / 2, rect.y + rect.h / 2, Math.hypot(rect.w, rect.h) * 0.6);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = vg; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.restore();
+  }
+
+  // Targeting brackets around the frame.
+  function frameBrackets(ctx, rect, fs, color) {
+    const k = fs * 1.6, m = fs * 0.7;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.5, fs * 0.1);
+    ctx.shadowColor = color; ctx.shadowBlur = fs * 0.5;
+    ctx.beginPath();
+    [[rect.x + m, rect.y + m, 1, 1], [rect.x + rect.w - m, rect.y + m, -1, 1],
+      [rect.x + m, rect.y + rect.h - m, 1, -1], [rect.x + rect.w - m, rect.y + rect.h - m, -1, -1]]
+      .forEach(([x, y, sx, sy]) => { ctx.moveTo(x, y + sy * k); ctx.lineTo(x, y); ctx.lineTo(x + sx * k, y); });
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function apply(ctx, source, w, h, params, timeMs, info) {
     const isStatic = !info || info.isStatic;
     const rect = imageRect(w, h, params);
@@ -223,12 +301,14 @@
     ctx.fillRect(0, 0, w, h);
     if (params.picture === 'mono') ctx.filter = 'grayscale(1) contrast(1.08)';
     else if (params.picture === 'muted') ctx.filter = 'saturate(0.35) brightness(1.05)';
-    ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h);
+    if (params.picture === 'cyber') cyberGrade(ctx, source, rect, params);
+    else ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h);
     ctx.filter = 'none';
     if (params.picture === 'muted') {
       ctx.globalAlpha = 0.28; ctx.fillRect(rect.x, rect.y, rect.w, rect.h); ctx.globalAlpha = 1;
     }
-    if (!inside) {
+    if (style === 'neon') frameBrackets(ctx, rect, fs, params.ink);
+    else if (!inside) {
       ctx.strokeStyle = params.ink; ctx.lineWidth = Math.max(1, fs * 0.06);
       ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
     }
@@ -251,7 +331,9 @@
 
     const r = fs * 0.85;               // badge radius
     const pad = fs * 0.9;
-    const lineW = Math.max(1, fs * (style === 'marker' ? 0.13 : 0.075));
+    const neon = style === 'neon';
+    const lineW = Math.max(1, fs * (style === 'marker' ? 0.13 : neon ? 0.09 : 0.075));
+    const moving = params.animate || !isStatic;
     const showBeside = params.labels === 'beside' || params.labels === 'both';
     const showKey = params.labels === 'key' || params.labels === 'both';
 
@@ -307,7 +389,9 @@
         path = [[it.x, it.y], [ex, by], [lineEnd, by]];
       }
       const drawn = partial(path, g);
-      const alpha = fade;
+      let alpha = fade;
+      // Neon tags flicker now and then on video and animated output.
+      if (neon && moving && PF.fx.hash(Math.floor(timeMs / 90), it.order, 3) > 0.96) alpha *= 0.35;
 
       // Leader line, with a soft paper halo so it reads over busy pixels.
       ctx.setLineDash(style === 'technical' ? [fs * 0.45, fs * 0.3] : []);
@@ -315,18 +399,34 @@
         ctx.strokeStyle = pass ? params.ink : params.paper;
         ctx.lineWidth = pass ? lineW : lineW + Math.max(2, fs * 0.16);
         ctx.globalAlpha = alpha * (pass ? 1 : 0.7);
+        ctx.shadowColor = params.ink;
+        ctx.shadowBlur = neon && pass ? fs * 0.6 : 0;
         ctx.beginPath();
         if (style === 'marker' && g >= 1) wobblyPath(ctx, drawn, it.order + 1);
         else { ctx.moveTo(drawn[0][0], drawn[0][1]); for (let i = 1; i < drawn.length; i++) ctx.lineTo(drawn[i][0], drawn[i][1]); }
         ctx.stroke();
       }
       ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
       ctx.globalAlpha = alpha;
 
       // The mark on the picture.
       const mr = fs * 0.28;
       ctx.lineWidth = Math.max(1.5, fs * 0.1);
-      if (params.mark === 'ring') {
+      if (params.mark === 'reticle') {
+        const pulse = moving ? 1 + 0.12 * Math.sin(timeMs / 260 + it.order) : 1;
+        const s = fs * 0.95 * pulse, k = s * 0.45;
+        ctx.save();
+        ctx.strokeStyle = params.accent; ctx.lineWidth = Math.max(1.5, fs * 0.1);
+        ctx.shadowColor = params.accent; ctx.shadowBlur = fs * 0.6;
+        ctx.beginPath();
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+          const x = it.x + sx * s, y = it.y + sy * s;
+          ctx.moveTo(x, y - sy * k); ctx.lineTo(x, y); ctx.lineTo(x - sx * k, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      } else if (params.mark === 'ring') {
         ctx.strokeStyle = params.paper; ctx.lineWidth += 2;
         ctx.beginPath(); ctx.arc(it.x, it.y, fs * 1.1, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = params.accent; ctx.lineWidth -= 2;
@@ -340,8 +440,10 @@
       }
       ctx.fillStyle = params.paper;
       ctx.beginPath(); ctx.arc(it.x, it.y, mr + Math.max(1.5, fs * 0.08), 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = params.accent;
-      ctx.beginPath(); ctx.arc(it.x, it.y, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = neon ? params.ink : params.accent;
+      if (neon) { ctx.shadowColor = params.ink; ctx.shadowBlur = fs * 0.5; }
+      ctx.beginPath(); ctx.arc(it.x, it.y, neon ? mr * 0.7 : mr, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
 
       // Badge and name, once the line has arrived.
       const ba = Math.min(1, Math.max(0, (g - 0.75) / 0.25)) * alpha;
@@ -349,7 +451,20 @@
       ctx.globalAlpha = ba;
       ctx.font = fontFor(style, fs, true);
       ctx.lineWidth = Math.max(1, fs * 0.08);
-      if (style === 'technical') {
+      if (neon) {
+        // A tag with one clipped corner, glowing in the accent color.
+        const x0 = bx - bw / 2, y0 = by - r, cut = r * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(x0 + cut, y0); ctx.lineTo(x0 + bw, y0); ctx.lineTo(x0 + bw, y0 + r * 2);
+        ctx.lineTo(x0, y0 + r * 2); ctx.lineTo(x0, y0 + cut); ctx.closePath();
+        ctx.fillStyle = params.paper; ctx.globalAlpha = ba * 0.85; ctx.fill();
+        ctx.globalAlpha = ba;
+        ctx.strokeStyle = params.accent; ctx.lineWidth = Math.max(1.5, fs * 0.1);
+        ctx.shadowColor = params.accent; ctx.shadowBlur = fs * 0.7;
+        ctx.stroke();
+        ctx.shadowColor = params.ink; ctx.shadowBlur = fs * 0.5;
+        ctx.fillStyle = params.ink;
+      } else if (style === 'technical') {
         ctx.fillStyle = params.paper; ctx.strokeStyle = params.ink;
         ctx.fillRect(bx - bw / 2, by - r, bw, r * 2); ctx.strokeRect(bx - bw / 2, by - r, bw, r * 2);
         ctx.fillStyle = params.ink;
@@ -369,6 +484,7 @@
       }
       ctx.textAlign = 'center';
       ctx.fillText(label, bx, by + fs * 0.04);
+      ctx.shadowBlur = 0;
 
       if (nm) {
         // Text runs away from the badge: right of it on the left column
@@ -377,7 +493,7 @@
         const lh = nm.size * 1.15;
         const top = by - (lh * nm.lines.length) / 2;
         const x0 = alignLeft ? nameX - fs * 0.25 : nameX - nm.width - fs * 0.25;
-        if (inside || style === 'marker') {
+        if (inside || style === 'marker' || neon) {
           // Opaque paper backing first, so nothing shows through the text.
           ctx.fillStyle = params.paper;
           ctx.globalAlpha = ba * 0.9;
@@ -474,10 +590,10 @@
   PF.Effects.register({
     id: 'callouts',
     name: 'Callouts',
-    tagline: 'Numbered lines pointing at the parts of your picture, like a diagram or a museum plate.',
+    tagline: 'Glowing numbered markers on the parts of your picture, over a neon HUD grade.',
     accepts: ['image', 'video'],
     animated: (p) => p.animate,
-    note: 'Tap the picture to place numbered points (tap a point again to remove it), then type their names in order, separated by commas. With no points placed, the most detailed spots are picked for you.',
+    note: 'Tap the picture to place numbered points (tap a point again to remove it). With no points placed, the most detailed spots are picked for you. Want names too? Type them in order, separated by commas, and set Show names to beside or key.',
     // Taps on the canvas add or remove pins; the engine stores them in the
     // hidden `pins` param, so undo, share links and memory all work.
     pins: {
@@ -493,28 +609,31 @@
       { key: 'names', label: 'Names (in order, comma separated)', type: 'text', maxLength: 240, default: '' },
       { key: 'title', label: 'Title', type: 'text', maxLength: 60, default: '' },
       { key: 'count', label: 'Automatic points (when none placed)', type: 'range', min: 1, max: 10, step: 1, default: 5 },
-      { key: 'style', label: 'Style', type: 'select', options: ['editorial', 'technical', 'marker'], default: 'editorial' },
-      { key: 'labels', label: 'Show names', type: 'select', options: ['beside', 'key', 'both', 'numbers only'], default: 'beside' },
-      { key: 'numbering', label: 'Numbering', type: 'select', options: Object.keys(NUMBERING), default: '1 2 3' },
+      { key: 'style', label: 'Style', type: 'select', options: ['neon', 'editorial', 'technical', 'marker'], default: 'neon' },
+      { key: 'labels', label: 'Show names', type: 'select', options: ['numbers only', 'beside', 'key', 'both'], default: 'numbers only' },
+      { key: 'numbering', label: 'Numbering', type: 'select', options: Object.keys(NUMBERING), default: '01 02 03' },
       { key: 'lines', label: 'Lines', type: 'select', options: ['elbow', 'straight'], default: 'elbow' },
-      { key: 'mark', label: 'Mark on the picture', type: 'select', options: ['dot', 'ring', 'cross'], default: 'dot' },
-      { key: 'margin', label: 'Side margins (0 = labels on the picture)', type: 'range', min: 0, max: 30, step: 1, default: 16 },
+      { key: 'mark', label: 'Mark on the picture', type: 'select', options: ['reticle', 'dot', 'ring', 'cross'], default: 'reticle' },
+      { key: 'margin', label: 'Side margins (0 = labels on the picture)', type: 'range', min: 0, max: 30, step: 1, default: 0 },
       { key: 'textSize', label: 'Text size', type: 'range', min: 60, max: 200, step: 5, default: 100 },
-      { key: 'picture', label: 'Picture', type: 'select', options: ['original', 'muted', 'mono'], default: 'original' },
-      { key: 'ink', label: 'Ink', type: 'color', default: '#1f1e24' },
-      { key: 'paper', label: 'Paper', type: 'color', default: '#fbf8f1' },
-      { key: 'accent', label: 'Numbers and marks', type: 'color', default: '#e5483b' },
+      { key: 'picture', label: 'Picture', type: 'select', options: ['cyber', 'original', 'muted', 'mono'], default: 'cyber' },
+      { key: 'ink', label: 'Lines and numbers', type: 'color', default: '#3ef3ff' },
+      { key: 'paper', label: 'Background', type: 'color', default: '#07060f' },
+      { key: 'accent', label: 'Tags and marks', type: 'color', default: '#ff2bd6' },
       { key: 'animate', label: 'Draw the lines in (loops every 5 s)', type: 'toggle', default: false },
       { key: 'pins', label: 'Points', type: 'text', maxLength: 200, default: '', hidden: true },
     ],
     presets: {
-      'museum plate': { style: 'editorial', margin: 16, picture: 'original', mark: 'dot', lines: 'elbow', labels: 'beside', ink: '#1f1e24', paper: '#fbf8f1', accent: '#e5483b', animate: false },
-      blueprint:      { style: 'technical', margin: 0, picture: 'mono', mark: 'cross', lines: 'elbow', labels: 'both', ink: '#e8f1ff', paper: '#123a6b', accent: '#ffd23f', animate: false },
-      'hand notes':   { style: 'marker', margin: 0, picture: 'original', mark: 'ring', lines: 'straight', labels: 'beside', ink: '#1f1e24', paper: '#fffdf4', accent: '#e5483b', animate: false },
-      'reel intro':   { style: 'editorial', margin: 0, picture: 'muted', mark: 'ring', lines: 'elbow', labels: 'beside', ink: '#ffffff', paper: '#111014', accent: '#ffe34a', animate: true },
+      'neon hud':     { style: 'neon', margin: 0, picture: 'cyber', mark: 'reticle', lines: 'elbow', labels: 'numbers only', numbering: '01 02 03', ink: '#3ef3ff', paper: '#07060f', accent: '#ff2bd6', animate: false },
+      'acid signal':  { style: 'neon', margin: 0, picture: 'cyber', mark: 'reticle', lines: 'straight', labels: 'numbers only', numbering: '01 02 03', ink: '#c6ff3d', paper: '#050806', accent: '#ff3d6e', animate: true },
+      'blackout':     { style: 'neon', margin: 12, picture: 'cyber', mark: 'reticle', lines: 'elbow', labels: 'numbers only', numbering: '01 02 03', ink: '#ffe14d', paper: '#0a0a0c', accent: '#00e5ff', animate: false },
+      'museum plate': { style: 'editorial', margin: 16, picture: 'original', mark: 'dot', lines: 'elbow', labels: 'beside', numbering: '1 2 3', ink: '#1f1e24', paper: '#fbf8f1', accent: '#e5483b', animate: false },
+      blueprint:      { style: 'technical', margin: 0, picture: 'mono', mark: 'cross', lines: 'elbow', labels: 'both', numbering: '1 2 3', ink: '#e8f1ff', paper: '#123a6b', accent: '#ffd23f', animate: false },
+      'hand notes':   { style: 'marker', margin: 0, picture: 'original', mark: 'ring', lines: 'straight', labels: 'beside', numbering: '1 2 3', ink: '#1f1e24', paper: '#fffdf4', accent: '#e5483b', animate: false },
+      'reel intro':   { style: 'editorial', margin: 0, picture: 'muted', mark: 'ring', lines: 'elbow', labels: 'beside', numbering: '1 2 3', ink: '#ffffff', paper: '#111014', accent: '#ffe34a', animate: true },
     },
     // Home-page preview: points on the sample doodle's sun, cloud, roof, door and hill.
-    demo: { pins: '0.720,0.300;0.180,0.200;0.230,0.560;0.300,0.780;0.640,0.640', names: 'Sun, Cloud, Roof, Door, Hill', textSize: 130 },
+    demo: { pins: '0.720,0.300;0.180,0.200;0.230,0.560;0.300,0.780;0.640,0.640', textSize: 130 },
     apply,
   });
 })();
