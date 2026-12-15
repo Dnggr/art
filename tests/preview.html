@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>PixelForge preview</title></head>
+<body>
+<canvas id="c" width="900" height="600"></canvas>
+<script src="../js/utils/dom-utils.js"></script>
+<script src="../js/utils/canvas-utils.js"></script>
+<script src="../js/utils/noise.js"></script>
+<script src="../js/utils/sketch.js"></script>
+<script src="../js/utils/fx.js"></script>
+<script src="../js/utils/roll.js"></script>
+<script src="../js/utils/grid.js"></script>
+<script src="../js/effects/registry.js"></script>
+<script src="../js/effects/halftone.js"></script>
+<script src="../js/effects/sketch.js"></script>
+<script src="../js/effects/brushwork.js"></script>
+<script src="../js/effects/contour.js"></script>
+<script src="../js/effects/dither.js"></script>
+<script src="../js/effects/ascii.js"></script>
+<script src="../js/effects/spreadsheet.js"></script>
+<script src="../js/effects/frontpage.js"></script>
+<script src="../js/effects/callouts.js"></script>
+<script src="../js/effects/pointerfill.js"></script>
+<script src="../js/effects/recolor.js"></script>
+<script src="../js/effects/glitch.js"></script>
+<script src="../js/effects/pixelsort.js"></script>
+<script src="../js/effects/gridsplit.js"></script>
+<script src="../js/effects/cells.js"></script>
+<script src="../js/effects/blocks.js"></script>
+<script src="../js/effects/blobtrace.js"></script>
+<script src="../js/effects/lens.js"></script>
+<script src="../js/effects/kaleidoscope.js"></script>
+<script src="../js/effects/droste.js"></script>
+<script src="../js/effects/glass.js"></script>
+<script src="../js/effects/relief.js"></script>
+<script src="../js/effects/blur-studio.js"></script>
+<script src="../js/effects/slitscan.js"></script>
+<script src="../js/effects/timestack.js"></script>
+<script src="../js/effects/pulsesync.js"></script>
+<script src="../js/effects/linocut.js"></script>
+<script src="../js/effects/embroidery.js"></script>
+<script src="../js/effects/patent.js"></script>
+<script src="../js/effects/mosaic.js"></script>
+<script>
+// tests/preview.html?fx=<id>&preset=<name>&w=900&h=600 — renders one effect on the doodle.
+window.addEventListener('load', () => {
+  const q = new URLSearchParams(location.search);
+  const mod = PF.Effects.get(q.get('fx'));
+  const c = document.getElementById('c');
+  c.width = +q.get('w') || 900; c.height = +q.get('h') || 600;
+  const src = document.createElement('canvas'); src.width = c.width; src.height = c.height;
+  PF.sketch.drawDoodle(src.getContext('2d'), src.width, src.height);
+  const p = {}; mod.params.forEach((x) => { p[x.key] = x.default; });
+  if (q.get('preset')) Object.assign(p, mod.presets[q.get('preset')]);
+  const info = { isStatic: true, audio: { active: false, level: 0, bass: 0, mid: 0, treble: 0 } };
+  const t0 = performance.now();
+  mod.apply(c.getContext('2d'), src, c.width, c.height, p, 1200, info);
+  document.title = 'ms=' + Math.round(performance.now() - t0);
+});
+</script>
+<style>body{margin:0}canvas{display:block}</style>
+</body></html>
