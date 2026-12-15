@@ -56,15 +56,6 @@ PF.Studio = (function () {
     webp: { mime: 'image/webp', ext: 'webp', label: 'WebP' },
   };
 
-  // Ink + paper pairs that always have enough contrast; used by Randomize
-  // so a random roll never produces "yellow dots on yellow paper".
-  const COLOR_PAIRS = [
-    ['#2e2d33', '#fcfcf7'], ['#1d2b6b', '#ffe34a'], ['#e5483b', '#fff5e6'],
-    ['#0e3b2e', '#c8f2d4'], ['#fcfcf7', '#2f55d4'], ['#ffe34a', '#1b1a20'],
-    ['#3b1460', '#ff9fd0'], ['#122c3d', '#8fe3ff'], ['#4a2511', '#f6c48a'],
-    ['#f2f2f2', '#e5483b'],
-  ];
-
   // --- Feature detection ----------------------------------------------------------------
   // MP4 first where the browser can record it (recent Chrome/Edge/Safari),
   // since it plays everywhere; WebM otherwise.
@@ -793,24 +784,10 @@ PF.Studio = (function () {
     }
 
     function randomize() {
-      const colorParams = mod.params.filter((p) => p.type === 'color');
-      const pair = COLOR_PAIRS[Math.floor(Math.random() * COLOR_PAIRS.length)];
-      mod.params.forEach((p) => {
-        if (p.type === 'range') {
-          // Pull toward the default so a roll is usually "interesting",
-          // not pinned at an extreme that looks broken.
-          const step = p.step || 1;
-          const u = p.min + Math.random() * (p.max - p.min);
-          const v = p.default + (u - p.default) * 0.8;
-          state.params[p.key] = Math.min(p.max, Math.max(p.min, Math.round(v / step) * step));
-        } else if (p.type === 'select') {
-          state.params[p.key] = p.options[Math.floor(Math.random() * p.options.length)];
-        } else if (p.type === 'toggle') {
-          state.params[p.key] = Math.random() < 0.3 ? !p.default : p.default;
-        }
-      });
-      colorParams.forEach((p, i) => { state.params[p.key] = pair[i % 2]; });
+      // Usually lands on a preset, then nudges the sliders (js/utils/roll.js).
+      Object.assign(state.params, PF.rollParams(mod, state.params));
       syncControls();
+      markActivePreset();
       requestPreview();
       commit();
     }
