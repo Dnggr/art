@@ -92,7 +92,12 @@
           if (dark > 0.25 && (((wx + y) % sp) + sp) % sp === 0) hatch = 0.75;
           if (dark > 0.45 && (((wx - y) % sp) + sp) % sp === 0) hatch = Math.max(hatch, 0.85);
           if (dark > 0.65 && (y % Math.max(2, Math.round(sp * 0.7))) === 0) hatch = Math.max(hatch, 0.95);
+          if (dark > 0.78 && (wx % Math.max(2, Math.round(sp * 0.7))) === 0) hatch = Math.max(hatch, 0.95);
           ink = Math.max(ink, hatch * shade * (0.75 + jitter * 0.25) * Math.min(1, 0.4 + dark));
+          // Deepest shadows (hair, night backgrounds) also get a graphite
+          // smudge between the lines, so they read as truly dark instead of
+          // as the same mid-grey texture as a plain wall.
+          if (dark > 0.72) ink = Math.max(ink, Math.min(1, (dark - 0.72) / 0.28) * 0.55 * shade * (0.85 + jitter * 0.15));
         }
 
         const p = (y * w + x) * 4;

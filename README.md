@@ -23,14 +23,14 @@ editor. Every tool does one visual thing well.
 | Tool | What it does |
 |---|---|
 | **Halftone** | Angled print-shop dot screen, with dots sized by darkness (circle, square or diamond). Covers the full frame at any angle. |
-| **Sketch** | Pencil drawing: Sobel-traced outlines, up to three layers of hatched shading, optional watercolor wash, paper grain |
-| **Brushwork** | Repaints the picture in directional brush strokes that follow its edges, in three passes from broad to fine (oil, watercolor or felt marker), optionally on canvas texture |
+| **Sketch** | Pencil drawing: Sobel-traced outlines, up to four layers of hatched shading plus a graphite smudge in the deepest shadows, optional watercolor wash, paper grain |
+| **Brushwork** | Repaints the picture in directional brush strokes that follow its edges, in three passes from broad to fine (oil, watercolor or felt marker), optionally on canvas texture. Brush size scales with the frame, so a phone clip and a big photo look alike. |
 | **Contour** | Topographic iso-lines of brightness, as plain lines, elevation bands or posterized color. Can drift over time. |
 | **Dither** | Ordered Bayer or Floyd–Steinberg error diffusion, with optional pixel-art chunking |
-| **ASCII** | Live text art in one ink or the source's own colors, with three character sets |
-| **Spreadsheet** | Turns the picture into a filled-in spreadsheet: every cell is a pixel, with column letters, row numbers and a selection box. Palettes: source colors, office chart, heatmap, green screen, pastel. Cells can show their hex value or a number. |
+| **ASCII** | Live text art in one ink or the source's own colors, with three character sets and a contrast stretch so dim shots still use the full range of characters |
+| **Spreadsheet** | Turns the picture into a filled-in spreadsheet: every cell is a pixel, with column letters, row numbers and a selection box. *Source colors* builds a palette of 2–24 colors from your own picture (median cut); the other palettes are office chart, heatmap, green screen and pastel. Size is set in rows, so detail doesn't depend on resolution. Cells can show their hex value or a number. |
 | **Front Page** | Puts your picture on a newspaper front page with masthead, headline, columns and an issue price, in nine languages (including Japanese, Korean, Arabic right-to-left and Hindi). It can cut between languages on a beat for a match-cut loop. Type your own masthead and headline. |
-| **PointerFill** | Binarizes the image, then fills the light side with a tiled glyph pattern |
+| **PointerFill** | Rebuilds the picture from a grid of tiny glyphs. *Shade* sizes each glyph by brightness and turns the pointers to follow the picture's edges. *Mask* is a hard black/white cut with an automatic (Otsu) threshold. |
 | **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
 
 **Pixels and glitches**
@@ -40,7 +40,7 @@ editor. Every tool does one visual thing well.
 | **Glitch** | Channel shift, film grain, scanlines and datamosh-style block corruption |
 | **Pixel Sort** | Sorts runs of pixels inside a brightness band by brightness, hue or saturation, for melting, streaking color |
 | **Grid Split** | Cuts the frame into a grid and gives each panel its own treatment (halftone, thermal, glitch, pixel, mono, invert), arranged randomly, as a checkerboard, diagonally or all the same. Panels can reshuffle on a tempo. |
-| **Cells** | Breaks the picture into irregular Voronoi cells, flat, shaded or as stained glass with leading. Cells can drift. |
+| **Cells** | Breaks the picture into irregular Voronoi cells, flat, shaded or as stained glass with leading. *Detail* splits the busiest areas (eyes, mouth, hair) into smaller cells so faces stay recognizable. Cells can drift. |
 | **Blocks** | Toy-brick mosaic with bevelled edges and raised studs |
 | **BlobTrace** | Finds high-contrast points and joins them into a tracking-style network. Choose ring, box, crosshair or dot markers, straight, curved or dashed links, how many links per point, and coordinate labels. |
 
@@ -99,6 +99,7 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Export** | PNG, JPG or WebP, or copy straight to the clipboard. Animated effects on stills can be recorded as a 6-second clip. Video exports with audio and shows recording progress. Clips are MP4 where the browser can record it, WebM otherwise; the menu says which. You can also save or copy the current video frame as a PNG. |
 | **Soundtrack** | On tools that react to sound, add a song. It loops with the play button and is mixed into recorded clips. |
 | **Text** | Tools with words (Front Page) get plain text boxes, and every edit is undoable like any other setting |
+| **Auto light** | Runs before every effect. Dark or flat shots (night clips, dim-room selfies) are stretched to the full brightness range and their midtones lifted, so effects that work from brightness don't come out black or empty. Well-exposed photos pass through almost unchanged. Video re-measures every few frames and eases between values, so it never flickers. One slider at the top of the rail, remembered per device; 0 turns it off. |
 | **Trim video** | Playhead plus trim in/out sliders. Only the trimmed range loops and exports. |
 | **Shortcuts** | Press <kbd>?</kbd> for the full list |
 
@@ -150,7 +151,7 @@ pixelforge/
 │   │   ├── download.js           # Canvas/Blob → saved file helpers
 │   │   ├── history.js            # Generic undo/redo stack
 │   │   ├── sketch.js             # Roughen filter, sticky-note toasts, sample doodle, hand-drawn icons
-│   │   └── fx.js                 # Shared effect helpers: seeded RNG and hash, color ramps, cached pixel reads, frame history
+│   │   └── fx.js                 # Shared effect helpers: seeded RNG and hash, color ramps, cached pixel reads, frame history, AutoLight, tone stretch
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
 │   │   └── <effect>.js           # One file per effect (25 total)
@@ -229,9 +230,11 @@ A typical slider/select/color/toggle effect needs no changes to `studio-engine.j
 
 - **Video export re-encodes**, not a lossless cut of the original. With no server-side `ffmpeg`, trimming works by re-recording the trimmed range live via `MediaRecorder`, so export takes as long as the clip plays. The format is whatever the browser can record: MP4 (H.264) where supported, WebM (VP8/VP9 + Opus) otherwise. Browsers without in-browser recording get clip export disabled with an explanation, and can still save frames as PNG.
 - **Working resolution is capped** at 1800px on the longest side for images and 720px for video, to keep the live preview smooth. Exports come from that working resolution.
-- **Brushwork, Sketch, Relief, Time Stack, Cells, ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** On a 1200 × 900 image, Brushwork takes about 170 ms per frame (thousands of seeded strokes), Sketch and Relief about 100 ms (per-pixel edges and lighting), Time Stack about 90 ms and Cells about 70 ms. ASCII costs one `fillText()` per character cell, and Floyd–Steinberg is inherently sequential. All of them run, but may not hold a smooth frame rate on large clips.
+- **Brushwork, Sketch, Relief, Time Stack, Cells, ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** On a 1200 × 900 image, Brushwork takes about 170 ms per frame (thousands of seeded strokes, batched by color into a few hundred draw calls), Sketch and Relief about 100 ms (per-pixel edges and lighting), Time Stack about 90 ms and Cells about 70 ms. ASCII costs one `fillText()` per character cell, and Floyd–Steinberg is inherently sequential. All of them run, but may not hold a smooth frame rate on large clips.
 - **PulseSync's beat detection is an energy-based heuristic** on the bass band, not tempo tracking. It catches kicks and strong bass hits well, but can miss beats in music without a clear low end. Raise *Beat sensitivity* for those.
 - **Slit-Scan keeps up to 90 recent frames in memory, and Time Stack up to 120**, so at the 720px video cap they use roughly 100–150 MB while open.
+- **Auto light adds one pixel read per frame** (a few milliseconds at the 720px video cap). Set it to 0 if you want the raw source, or if an effect is already struggling for frame rate.
+- **MP4 audio is whatever the browser records.** Chrome may put Opus audio inside the MP4, which some phone galleries and older players won't play. If a clip plays silent somewhere, open it in a browser or VLC, or re-export from Safari, which records AAC.
 - **Front Page uses your system's fonts for non-Latin scripts.** Japanese, Korean, Russian, Arabic and Hindi copy render in whatever serif font your device has for that script, so the look varies between machines.
 - **Recording with a song plays the song in real time**, so a 30-second clip takes 30 seconds to record. The browser tab needs to stay visible while it records.
 - **The tool switcher carries images, not videos.** A video's object URL dies with the page, so after switching you'll need to reopen the clip. Very large images that exceed the browser's `sessionStorage` quota fall back to a high-quality JPEG handoff, or aren't carried over at all.

@@ -334,13 +334,23 @@ PF.Studio = (function () {
       return typeof mod.animated === 'function' ? !!mod.animated(state.params) : !!mod.animated;
     }
 
+    // Auto light runs before every effect (see PF.fx.AutoLight). It is a
+    // per-device setting shared by all tools, not part of an effect's
+    // params, so it stays out of undo, presets and randomize.
+    const autoLight = new PF.fx.AutoLight();
+    state.light = (() => {
+      const v = Number(localStorage.getItem('pf:light'));
+      return localStorage.getItem('pf:light') === null || !Number.isFinite(v) ? 60 : Math.min(100, Math.max(0, v));
+    })();
+
     function renderOnce(timeMs) {
       if (!state.source) return;
       const ctx = refs.canvas.getContext('2d');
       const w = refs.canvas.width, h = refs.canvas.height;
       info.isStatic = state.mediaType === 'image';
       try {
-        mod.apply(ctx, state.source, w, h, state.params, timeMs != null ? timeMs : performance.now(), info);
+        const src = autoLight.apply(state.source, w, h, state.light / 100, state.mediaType === 'video', '');
+        mod.apply(ctx, src, w, h, state.params, timeMs != null ? timeMs : performance.now(), info);
       } catch (err) {
         // An effect throwing shouldn't kill the render loop for the session.
         console.error('[PixelForge] effect "' + mod.id + '" threw during apply():', err);
@@ -594,6 +604,37 @@ PF.Studio = (function () {
       return section;
     }
 
+    // --- Auto light ---------------------------------------------------------------------
+    function buildLightSection() {
+      const section = document.createElement('section'); section.className = 'rail-section light';
+      const field = document.createElement('div'); field.className = 'param-field param-range';
+      const row = document.createElement('div'); row.className = 'param-row';
+      const label = document.createElement('label'); label.htmlFor = 'p-autolight'; label.textContent = 'Auto light';
+      label.title = 'Double-click to reset';
+      const num = document.createElement('input');
+      num.type = 'number'; num.className = 'readout-input'; num.min = 0; num.max = 100; num.step = 5;
+      num.setAttribute('aria-label', 'Auto light value');
+      const input = document.createElement('input');
+      input.type = 'range'; input.id = 'p-autolight'; input.min = 0; input.max = 100; input.step = 5;
+      const hint = document.createElement('p'); hint.className = 'music-hint';
+      hint.textContent = 'Brightens dark or flat shots before the effect, so night clips and dim selfies keep their detail. 0 turns it off.';
+      const set = (v, save) => {
+        v = Math.min(100, Math.max(0, Math.round(Number(v) || 0)));
+        state.light = v; input.value = v; num.value = v; PF.sketch.syncRange(input);
+        if (save) localStorage.setItem('pf:light', String(v));
+        requestPreview();
+      };
+      input.addEventListener('input', () => set(input.value, false));
+      input.addEventListener('change', () => set(input.value, true));
+      num.addEventListener('change', () => set(num.value, true));
+      label.addEventListener('dblclick', (e) => { e.preventDefault(); set(60, true); });
+      row.append(label, num);
+      field.append(row, input, hint);
+      section.appendChild(field);
+      set(state.light, false);
+      return section;
+    }
+
     function buildRail() {
       refs.rail.innerHTML = '';
       refs.controlEls = {};
@@ -606,6 +647,7 @@ PF.Studio = (function () {
         refs.rail.appendChild(note);
       }
       if (mod.wantsAudio) refs.rail.appendChild(buildMusicSection());
+      refs.rail.appendChild(buildLightSection());
 
       if (mod.presets) {
         const section = document.createElement('section'); section.className = 'rail-section';

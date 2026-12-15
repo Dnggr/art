@@ -119,5 +119,97 @@ PF.fx = (function () {
     return this.ring[(this.head - k + this.max * 2) % this.max];
   };
 
-  return { hexToRgb, hash, rng, ramp, THERMAL, lum, readSource, softRead, FrameHistory };
+  /**
+   * AutoLight: balances dark or flat footage before an effect sees it.
+   *
+   * PROBLEM: most effects threshold or map brightness (ASCII, PointerFill,
+   * Sketch, Contour, Halftone...). A phone clip shot in a dim room only
+   * uses the bottom third of the range, so those effects come out black
+   * or empty even though the picture is fine to the eye.
+   * SOLUTION: measure a 64x64 thumbnail, stretch the 1st..99.5th
+   * percentile of brightness to full range, then lift the midtones with a
+   * gamma curve until the median sits near 46%. The same curve is applied
+   * to R, G and B so hues don't shift. Video re-measures every few frames
+   * and eases toward the new curve, so the light never flickers.
+   * A well-exposed photo measures as already full-range and passes through
+   * nearly unchanged.
+   */
+  function AutoLight() {
+    this.out = document.createElement('canvas');
+    this.small = document.createElement('canvas');
+    this.small.width = this.small.height = 64;
+    this.lut = new Uint8ClampedArray(256);
+    this.cur = null;        // eased {lo, hi, g}
+    this.frame = 0;
+    this.lastSource = null; this.lastKey = '';
+  }
+  AutoLight.prototype.measure = function (source) {
+    const c = this.small.getContext('2d', { willReadFrequently: true });
+    c.drawImage(source, 0, 0, 64, 64);
+    const d = c.getImageData(0, 0, 64, 64).data;
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 4) hist[(d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8]++;
+    const n = 64 * 64;
+    const at = (q) => { let acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= q * n) return v / 255; } return 1; };
+    let lo = at(0.01), hi = at(0.995);
+    const med = at(0.5);
+    lo = Math.min(lo, 0.3); hi = Math.max(hi, 0.55);
+    if (hi - lo < 0.1) return { lo: 0, hi: 1, g: 1 };          // near-flat frame: leave it
+    const m = Math.min(0.99, Math.max(0.01, (med - lo) / (hi - lo)));
+    const g = m < 0.46 ? Math.max(0.5, Math.log(0.46) / Math.log(m)) : 1;  // only ever lift
+    return { lo, hi, g };
+  };
+  AutoLight.prototype.buildLut = function (strength) {
+    const { lo, hi, g } = this.cur, k = strength;
+    for (let v = 0; v < 256; v++) {
+      const x = v / 255;
+      const y = Math.pow(Math.min(1, Math.max(0, (x - lo) / (hi - lo))), g);
+      this.lut[v] = Math.round((x + (y - x) * k) * 255);
+    }
+  };
+  /** Returns a canvas (w x h) holding the balanced frame, or the source itself at strength 0. */
+  AutoLight.prototype.apply = function (source, w, h, strength, isVideo, key) {
+    if (strength <= 0) return source;
+    const cacheKey = w + 'x' + h + ':' + strength + ':' + key;
+    if (!isVideo && source === this.lastSource && cacheKey === this.lastKey) return this.out;
+    if (!isVideo || !this.cur || this.frame++ % 6 === 0) {
+      const m = this.measure(source);
+      if (!isVideo || !this.cur) this.cur = m;
+      else { const e = 0.35; this.cur = { lo: this.cur.lo + (m.lo - this.cur.lo) * e, hi: this.cur.hi + (m.hi - this.cur.hi) * e, g: this.cur.g + (m.g - this.cur.g) * e }; }
+    }
+    if (this.out.width !== w || this.out.height !== h) { this.out.width = w; this.out.height = h; }
+    const c = this.out.getContext('2d', { willReadFrequently: true });
+    c.drawImage(source, 0, 0, w, h);
+    this.buildLut(strength);
+    const img = c.getImageData(0, 0, w, h), d = img.data, lut = this.lut;
+    for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+    c.putImageData(img, 0, 0);
+    this.lastSource = source; this.lastKey = cacheKey;
+    return this.out;
+  };
+
+  /**
+   * Stretches an array of 0..1 tones in place so its 2nd..98th percentile
+   * fills the range. For effects that turn tone into size or density
+   * (ASCII, PointerFill): without it a dim frame uses only the smallest
+   * glyphs and reads as noise on a dark background. `amount` 0..1 blends
+   * with the untouched tones.
+   */
+  function stretchTones(L, amount) {
+    if (!amount || L.length < 4) return L;
+    const step = Math.max(1, Math.floor(L.length / 4096));
+    const sample = [];
+    for (let i = 0; i < L.length; i += step) sample.push(L[i]);
+    sample.sort((a, b) => a - b);
+    const lo = sample[Math.floor(sample.length * 0.02)], hi = sample[Math.floor(sample.length * 0.98)];
+    if (hi - lo < 0.05) return L;
+    const k = 1 / (hi - lo);
+    for (let i = 0; i < L.length; i++) {
+      const v = Math.min(1, Math.max(0, (L[i] - lo) * k));
+      L[i] = L[i] + (v - L[i]) * amount;
+    }
+    return L;
+  }
+
+  return { hexToRgb, hash, rng, ramp, THERMAL, lum, readSource, softRead, FrameHistory, AutoLight, stretchTones };
 })();

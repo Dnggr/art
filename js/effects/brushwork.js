@@ -49,9 +49,22 @@
     ctx.lineCap = style === 'marker' ? 'butt' : 'round';
     const jitter = params.colorJitter / 100;
 
+    /*
+     * PROBLEM: thousands of separate stroke() calls, each with its own
+     * color, are GPU-bound (about 10 fps on a phone clip).
+     * SOLUTION: strokes inside a pass land in random order anyway, so
+     * group them by color (5 bits per channel) and width, and stroke each
+     * group as one path. Same picture, a few hundred draw calls instead of
+     * tens of thousands. Watercolor stays per-stroke: its translucent
+     * strokes must overlap and build up, which one merged path can't do.
+     */
+    const batched = style !== 'watercolor';
     const pass = (size, density, onlyDetail, seed) => {
       const rnd = PF.fx.rng(seed);
       const count = Math.min(14000, Math.round((w * h) / (size * size) * (density / 100) * 0.8));
+      const groups = new Map();
+      const shine = new Map();
+      const alpha = style === 'watercolor' ? 0.35 : style === 'marker' ? 0.8 : 0.95;
       for (let n = 0; n < count; n++) {
         const x = rnd() * w, y = rnd() * h;
         const [ang, mag] = flowAt(x, y);
@@ -59,34 +72,58 @@
         if (onlyDetail && mag < 10 + (1 - params.detail / 100) * 40) continue;
         const p = ((y | 0) * w + (x | 0)) * 4;
         const j = (r3 - 0.5) * 60 * jitter;
-        const r = sd[p] + j, g = sd[p + 1] + j, b = sd[p + 2] + j;
+        const r = Math.min(255, Math.max(0, sd[p] + j)), g = Math.min(255, Math.max(0, sd[p + 1] + j)), b = Math.min(255, Math.max(0, sd[p + 2] + j));
         const len = size * params.length * (0.6 + r1 * 0.8);
         const a = ang + (r2 - 0.5) * 0.35;
         const ca = Math.cos(a), sa = Math.sin(a);
         // A gentle curve: the stroke bends toward the flow at its far end.
         const [ang2] = flowAt(x + ca * len / 2, y + sa * len / 2);
         const ex = x + ca * len / 2 + Math.cos(ang2) * len / 2, ey = y + sa * len / 2 + Math.sin(ang2) * len / 2;
-        ctx.strokeStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
-        ctx.globalAlpha = style === 'watercolor' ? 0.35 : style === 'marker' ? 0.8 : 0.95;
-        ctx.lineWidth = size * (0.7 + r1 * 0.5);
-        ctx.beginPath();
-        ctx.moveTo(x - ca * len / 2, y - sa * len / 2);
-        ctx.quadraticCurveTo(x + ca * len / 2, y + sa * len / 2, ex, ey);
-        ctx.stroke();
+        const lw = size * (0.7 + r1 * 0.5);
+        const seg = [x - ca * len / 2, y - sa * len / 2, x + ca * len / 2, y + sa * len / 2, ex, ey];
+        if (!batched) {
+          ctx.strokeStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = lw;
+          ctx.beginPath(); ctx.moveTo(seg[0], seg[1]); ctx.quadraticCurveTo(seg[2], seg[3], seg[4], seg[5]); ctx.stroke();
+          continue;
+        }
+        const wq = Math.max(1, Math.round(lw * 2) / 2);
+        const key = ((r >> 3) << 10 | (g >> 3) << 5 | (b >> 3)) * 256 + wq * 2;
+        let list = groups.get(key);
+        if (!list) { list = []; groups.set(key, list); }
+        list.push(seg);
         // Oil paint catches light on one side of the stroke.
         if (style === 'oil' && size > 3) {
-          ctx.globalAlpha = 0.18;
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = Math.max(1, size * 0.18);
-          ctx.beginPath();
-          ctx.moveTo(x - ca * len / 2 - sa * size * 0.25, y - sa * len / 2 + ca * size * 0.25);
-          ctx.lineTo(x + ca * len / 2 - sa * size * 0.25, y + sa * len / 2 + ca * size * 0.25);
-          ctx.stroke();
+          const sw = Math.max(1, Math.round(size * 0.18));
+          let sl = shine.get(sw);
+          if (!sl) { sl = []; shine.set(sw, sl); }
+          sl.push([seg[0] - sa * size * 0.25, seg[1] + ca * size * 0.25, seg[2] - sa * size * 0.25, seg[3] + ca * size * 0.25]);
         }
       }
+      if (!batched) return;
+      ctx.globalAlpha = alpha;
+      groups.forEach((list, key) => {
+        const c = Math.floor(key / 256), wq = (key % 256) / 2;
+        const r = ((c >> 10) & 31) * 8 + 4, g = ((c >> 5) & 31) * 8 + 4, b = (c & 31) * 8 + 4;
+        ctx.strokeStyle = `rgb(${r},${g},${b})`;
+        ctx.lineWidth = wq;
+        ctx.beginPath();
+        for (const sg of list) { ctx.moveTo(sg[0], sg[1]); ctx.quadraticCurveTo(sg[2], sg[3], sg[4], sg[5]); }
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 0.18;
+      ctx.strokeStyle = '#ffffff';
+      shine.forEach((list, sw) => {
+        ctx.lineWidth = sw;
+        ctx.beginPath();
+        for (const sg of list) { ctx.moveTo(sg[0], sg[1]); ctx.lineTo(sg[2], sg[3]); }
+        ctx.stroke();
+      });
     };
 
-    const base = params.brushSize * Math.max(1, Math.min(w, h) / 900);
+    // Scale with the frame both ways, so a phone clip and a big photo get the same look.
+    const base = params.brushSize * Math.max(0.45, Math.min(w, h) / 900);
     pass(base * 1.8, params.density * 0.6, false, 11);
     pass(base, params.density, false, 23);
     if (params.detail > 0) pass(Math.max(1.5, base * 0.45), params.density * 1.2, true, 37);

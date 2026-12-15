@@ -39,11 +39,15 @@
     ctx.textBaseline = 'middle';
     if (params.colorMode === 'mono') ctx.fillStyle = params.ink;
 
+    const L = new Float32Array(cols * rows);
+    for (let j = 0, i = 0; j < L.length; j++, i += 4) L[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
+    PF.fx.stretchTones(L, params.contrast / 100);
+
     for (let gy = 0; gy < rows; gy++) {
       for (let gx = 0; gx < cols; gx++) {
         const i = (gy * cols + gx) * 4;
         const r = data[i], g = data[i + 1], b = data[i + 2];
-        let lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+        let lum = L[gy * cols + gx];
         if (params.invert) lum = 1 - lum;
         const idx = Math.min(n - 1, Math.floor(lum * n));
         const ch = chars[idx];
@@ -69,6 +73,7 @@
       { key: 'colorMode', label: 'Coloring', type: 'select', options: ['mono', 'source'], default: 'mono' },
       { key: 'ink', label: 'Ink (mono)', type: 'color', default: '#4fd8c4' },
       { key: 'bg', label: 'Background', type: 'color', default: '#0b0c10' },
+      { key: 'contrast', label: 'Contrast', type: 'range', min: 0, max: 100, step: 5, default: 80 },
       { key: 'invert', label: 'Invert', type: 'toggle', default: false },
     ],
     presets: {
