@@ -117,8 +117,10 @@ PF.Studio = (function () {
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
     const mod1 = isMac ? '⌘' : 'Ctrl';
 
-    const toolOptions = order.map((id) =>
-      `<option value="${id}"${id === mod.id ? ' selected' : ''}>${names[id] || id}</option>`).join('');
+    const opt = (id) => `<option value="${id}"${id === mod.id ? ' selected' : ''}>${names[id] || id}</option>`;
+    const toolOptions = PF.Effects.GROUPS
+      ? PF.Effects.GROUPS.map((g) => `<optgroup label="${g.name}">${g.ids.map(opt).join('')}</optgroup>`).join('')
+      : order.map(opt).join('');
 
     root.innerHTML = `
       <div class="editor">
@@ -271,7 +273,7 @@ PF.Studio = (function () {
       params: Object.assign({}, defaults, loadSaved(mod) || {}),
       duration: 0, trimStart: 0, trimEnd: 0,
       exporting: false,
-      audioCtx: null, gainNode: null,
+      audioCtx: null, gainNode: null, analyser: null,
       exportFeatureSupported: !!(refs.canvas.captureStream && pickSupportedMimeType()),
       format: 'png',
       zoom: 1, fitMode: true, panX: 0, panY: 0,
@@ -290,12 +292,42 @@ PF.Studio = (function () {
     hist.clear(Object.assign({}, state.params));
 
     // --- Rendering -------------------------------------------------------------------
+    // `info` is the optional 7th argument to apply(): whether the source is
+    // a still image, plus live audio analysis for effects that want it.
+    const info = { isStatic: true, audio: { active: false, level: 0, bass: 0, mid: 0, treble: 0 } };
+    let freqData = null;
+
+    function analyseAudio() {
+      const a = info.audio;
+      if (!state.analyser || state.mediaType !== 'video' || refs.video.paused || refs.video.muted) { a.active = false; return; }
+      if (!freqData) freqData = new Uint8Array(state.analyser.frequencyBinCount);
+      state.analyser.getByteFrequencyData(freqData);
+      // Bin width = sampleRate / fftSize (about 47 Hz at 48 kHz / 1024).
+      const hz = state.audioCtx.sampleRate / (state.analyser.frequencyBinCount * 2);
+      const band = (lo, hi) => {
+        const i0 = Math.max(1, Math.floor(lo / hz)), i1 = Math.min(freqData.length - 1, Math.ceil(hi / hz));
+        let sum = 0;
+        for (let i = i0; i <= i1; i++) sum += freqData[i];
+        return sum / ((i1 - i0 + 1) * 255);
+      };
+      a.bass = band(30, 160);
+      a.mid = band(160, 2000);
+      a.treble = band(2000, 10000);
+      a.level = (a.bass + a.mid + a.treble) / 3;
+      a.active = true;
+    }
+
+    function isAnimated() {
+      return typeof mod.animated === 'function' ? !!mod.animated(state.params) : !!mod.animated;
+    }
+
     function renderOnce(timeMs) {
       if (!state.source) return;
       const ctx = refs.canvas.getContext('2d');
       const w = refs.canvas.width, h = refs.canvas.height;
+      info.isStatic = state.mediaType === 'image';
       try {
-        mod.apply(ctx, state.source, w, h, state.params, timeMs != null ? timeMs : performance.now());
+        mod.apply(ctx, state.source, w, h, state.params, timeMs != null ? timeMs : performance.now(), info);
       } catch (err) {
         // An effect throwing shouldn't kill the render loop for the session.
         console.error('[PixelForge] effect "' + mod.id + '" threw during apply():', err);
@@ -468,6 +500,14 @@ PF.Studio = (function () {
     function buildRail() {
       refs.rail.innerHTML = '';
       refs.controlEls = {};
+
+      // Optional how-to note from the effect, written on a sticky note.
+      if (mod.note) {
+        const note = document.createElement('p');
+        note.className = 'rail-note';
+        note.textContent = mod.note;
+        refs.rail.appendChild(note);
+      }
 
       if (mod.presets) {
         const section = document.createElement('section'); section.className = 'rail-section';
@@ -689,6 +729,12 @@ PF.Studio = (function () {
       state.gainNode = state.audioCtx.createGain();
       sourceNode.connect(state.gainNode);
       state.gainNode.connect(state.audioCtx.destination);
+      if (mod.wantsAudio) {
+        state.analyser = state.audioCtx.createAnalyser();
+        state.analyser.fftSize = 1024;
+        state.analyser.smoothingTimeConstant = 0.55;
+        state.gainNode.connect(state.analyser);
+      }
     }
 
     // --- Export ----------------------------------------------------------------------------------
@@ -782,6 +828,38 @@ PF.Studio = (function () {
       updateExportLabel();
     }
 
+    /**
+     * Animated effects on a still image (PulseSync, Slit-Scan, spinning
+     * Kaleidoscope...) can be saved as a short silent WebM clip: the
+     * continuous loop is already redrawing the canvas, so this only has to
+     * capture its stream for a fixed time.
+     */
+    async function recordClip(seconds) {
+      if (!state.exportFeatureSupported || state.exporting) return;
+      state.exporting = true;
+      refs.btnExport.disabled = true;
+      refs.btnExportMenu.disabled = true;
+      const mimeType = pickSupportedMimeType();
+      const recorder = new MediaRecorder(refs.canvas.captureStream(30), { mimeType });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+      const t0 = performance.now();
+      recorder.start();
+      (function progress() {
+        const pct = Math.min(100, Math.round(((performance.now() - t0) / (seconds * 1000)) * 100));
+        refs.exportLabel.textContent = `Recording ${pct}%`;
+        if (pct >= 100) recorder.stop(); else requestAnimationFrame(progress);
+      })();
+      await stopped;
+      PF.download.blob(new Blob(chunks, { type: mimeType }), `${fileBase()}-loop.webm`);
+      PF.sketch.toast(`Saved a ${seconds}-second clip.`);
+      state.exporting = false;
+      refs.btnExport.disabled = false;
+      refs.btnExportMenu.disabled = false;
+      updateExportLabel();
+    }
+
     function doExport() {
       if (!state.source || refs.btnExport.disabled) return;
       closeExportMenu();
@@ -822,6 +900,9 @@ PF.Studio = (function () {
         });
         const hr = document.createElement('hr'); m.appendChild(hr);
         if (canCopyImage) item(ic('copy') + '<span>Copy to clipboard</span>', () => { closeExportMenu(); copyImage(); });
+        if (isAnimated() && state.exportFeatureSupported) {
+          item(ic('camera') + '<span>Record 6 seconds as WebM</span>', () => { closeExportMenu(); recordClip(6); });
+        }
       }
     }
     function openExportMenu() {
@@ -1105,7 +1186,10 @@ PF.Studio = (function () {
 
     // --- The one continuous loop that drives video preview + export --------------------------------------
     function tick(now) {
-      if (state.mediaType === 'video') {
+      if (state.mediaType === 'image' && isAnimated()) {
+        renderOnce(now); // the original is a still, so the split overlay needs no redraw
+      } else if (state.mediaType === 'video') {
+        analyseAudio();
         renderOnce(now);
         if (state.split || state.peek) drawOriginal();
         updateScrubUI();

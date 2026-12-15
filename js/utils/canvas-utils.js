@@ -1,6 +1,6 @@
 /**
  * canvas-utils.js
- * Canvas helpers shared by the photo editor, video editor, and glitch FX tool.
+ * Canvas helpers shared by the studio engine and the effect modules.
  */
 window.PF = window.PF || {};
 
@@ -43,59 +43,6 @@ PF.canvas = {
     // taken in portrait mode on some phones may render sideways/upside down
     // here even though it looks correct in the OS file browser. Flagged in
     // the README rather than silently guessed at.
-  },
-
-  /**
-   * Sizes a canvas so it's crisp on high-DPI (retina) screens: the backing
-   * pixel buffer is `devicePixelRatio` times bigger than the CSS box, and a
-   * matching transform scales drawing commands back down to CSS units.
-   *
-   * PROBLEM: if you just set canvas.width/height to the CSS display size,
-   * the browser upsamples the canvas like a photo, so everything -- text,
-   * hairlines, photo detail -- looks soft on retina/4K screens.
-   * SOLUTION: allocate the backing store at devicePixelRatio resolution and
-   * scale the context so all drawing code can keep using CSS-pixel
-   * coordinates without doing DPR math everywhere else.
-   */
-  setupHiDPICanvas(canvas, cssWidth, cssHeight) {
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(cssWidth * dpr);
-    canvas.height = Math.round(cssHeight * dpr);
-    canvas.style.width = cssWidth + 'px';
-    canvas.style.height = cssHeight + 'px';
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return ctx;
-  },
-
-  /**
-   * Builds a CSS/Canvas `filter` string from a plain adjustments object.
-   * Using ctx.filter (backed by the browser's own compositor) instead of a
-   * hand-rolled per-pixel loop is what makes brightness/contrast/etc. run
-   * smoothly at 60fps even on a live video canvas -- the browser does the
-   * heavy lifting in native/GPU code.
-   *
-   * @param {{brightness:number, contrast:number, saturation:number, hue:number, blur:number, grayscale:number, sepia:number, invert:number}} a
-   */
-  buildFilterString(a) {
-    return [
-      `brightness(${a.brightness}%)`,
-      `contrast(${a.contrast}%)`,
-      `saturate(${a.saturation}%)`,
-      `hue-rotate(${a.hue}deg)`,
-      `blur(${a.blur}px)`,
-      `grayscale(${a.grayscale}%)`,
-      `sepia(${a.sepia}%)`,
-      `invert(${a.invert}%)`,
-    ].join(' ');
-  },
-
-  /** Default "neutral" adjustment values, reused by any ctx.filter-based effect. */
-  defaultAdjustments() {
-    return {
-      brightness: 100, contrast: 100, saturation: 100,
-      hue: 0, blur: 0, grayscale: 0, sepia: 0, invert: 0,
-    };
   },
 
   /**

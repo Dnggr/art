@@ -117,6 +117,8 @@
     name: 'ReColor',
     tagline: 'Duotone gradient-map recoloring, with optional slow hue drift.',
     accepts: ['image', 'video'],
+    // Tells the engine to keep redrawing still images while this is on.
+    animated: (p) => p.animate,
     params: [
       { key: 'shadow', label: 'Shadow', type: 'color', default: '#1a1035' },
       { key: 'highlight', label: 'Highlight', type: 'color', default: '#f2a93c' },

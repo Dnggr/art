@@ -11,7 +11,9 @@
  *      scrolls into view.
  */
 (function () {
-  const DEMO_EFFECTS = ['halftone', 'dither', 'ascii', 'glitch', 'recolor', 'blocks'];
+  const DEMO_EFFECTS = ['sketch', 'halftone', 'pixelsort', 'kaleidoscope', 'contour', 'pulsesync', 'glitch'];
+  const INFO = { isStatic: true, audio: { active: false, level: 0, bass: 0, mid: 0, treble: 0 } };
+  const isAnimated = (mod, p) => (typeof mod.animated === 'function' ? !!mod.animated(p) : !!mod.animated);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function defaultsFor(mod) {
@@ -53,10 +55,12 @@
           b.setAttribute('aria-checked', on ? 'true' : 'false');
         });
         cancelAnimationFrame(raf);
+        // Glitch's grain and animated effects (PulseSync) change frame to
+        // frame, so they keep running; everything else is drawn once.
+        const live = (id === 'glitch' || isAnimated(mod, current.params)) && !reduceMotion;
         const frame = (t) => {
-          current.mod.apply(ctx, base, hero.width, hero.height, current.params, t);
-          // Only Glitch changes frame to frame; everything else is a still.
-          if (id === 'glitch' && !reduceMotion) raf = requestAnimationFrame(frame);
+          current.mod.apply(ctx, base, hero.width, hero.height, current.params, t, INFO);
+          if (live) raf = requestAnimationFrame(frame);
         };
         frame(performance.now());
       };
@@ -82,7 +86,12 @@
       if (!mod || !canvas) return;
       const params = Object.assign(defaultsFor(mod), card.dataset.preset && mod.presets ? mod.presets[card.dataset.preset] : {});
       try {
-        mod.apply(canvas.getContext('2d', { willReadFrequently: true }), doodle(canvas.width, canvas.height), canvas.width, canvas.height, params, 1200);
+        const c2 = canvas.getContext('2d', { willReadFrequently: true });
+        const src = doodle(canvas.width, canvas.height);
+        // Time-based effects (Slit-Scan's frame history) need a few frames
+        // of "past" before one still frame looks like anything.
+        const warmup = isAnimated(mod, params) ? 40 : 1;
+        for (let k = 0; k < warmup; k++) mod.apply(c2, src, canvas.width, canvas.height, params, 1200 + k * 50, INFO);
         card.classList.add('is-drawn');
       } catch (err) {
         console.error('[PixelForge] thumbnail for "' + mod.id + '" failed:', err);

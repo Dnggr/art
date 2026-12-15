@@ -111,6 +111,20 @@
 }
 .tools-head p { font-size: var(--text-md); max-width: 52ch; }
 
+.tool-group { margin-bottom: var(--space-8); }
+.tool-group:last-child { margin-bottom: 0; }
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-2);
+  border-bottom: 2px dashed var(--pencil-faint);
+}
+.group-head h3 { font-size: var(--text-xl); }
+.group-head p { font-size: var(--text-md); }
+
 .tool-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -136,7 +150,7 @@ a.tool-card:focus-visible {
   transform: rotate(0deg) translate(-2px, -4px);
   text-decoration: none;
 }
-.tool-card h3 { font-size: var(--text-xl); margin: var(--space-4) 0 var(--space-1); }
+.tool-card h4 { font-size: var(--text-xl); margin: var(--space-4) 0 var(--space-1); }
 .tool-card p { font-size: var(--text-md); line-height: 1.35; }
 
 .thumb {
@@ -148,16 +162,6 @@ a.tool-card:focus-visible {
 .thumb canvas { width: 100%; height: 100%; opacity: 0; transition: opacity var(--dur-med) var(--ease-flat); }
 .tool-card.is-drawn .thumb canvas { opacity: 1; }
 .thumb.taped::after { width: 72px; height: 20px; top: -11px; transform: translateX(-50%) rotate(4deg); }
-
-.tool-card.is-soon { cursor: default; --box-bg: var(--paper-2); --box-shadow: none; }
-.tool-card.is-soon h3, .tool-card.is-soon p { color: var(--pencil); }
-.thumb-soon {
-  display: grid;
-  place-items: center;
-  border-style: dashed;
-  background: repeating-linear-gradient(-45deg, transparent 0 10px, var(--paper-3) 10px 12px);
-}
-.thumb-soon span { font-family: var(--font-display); font-size: var(--text-lg); color: var(--pencil); transform: rotate(-4deg); }
 
 /* --- Sticky notes --------------------------------------------------------------------- */
 .notes {

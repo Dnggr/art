@@ -1,21 +1,19 @@
 /**
  * history.js
  * A generic undo/redo stack. Each "state" is just a plain object the caller
- * defines (for the photo editor: {imageDataURL, textLayers, adjustments}).
- * We snapshot on discrete, deliberate actions only (crop applied, rotate,
- * text added, preset applied) -- NEVER on every slider tick.
+ * defines (for the studio engine: a copy of the effect's params).
+ * We snapshot on discrete, deliberate actions only (slider released,
+ * preset applied, randomize, reset) -- NEVER on every slider tick.
  *
  * PROBLEM: if we pushed a snapshot on every 'input' event while dragging a
  * slider, undo would be useless (hundreds of near-identical micro-states
- * between "undo" and anything meaningful) and memory would balloon, since
- * each snapshot embeds a full image data URL.
+ * between "undo" and anything meaningful).
  * SOLUTION: tool code pushes to history on 'change' (fires once, when the
  * user releases the slider/finishes the drag) while using 'input' only to
- * re-render the live preview. See photo-editor.js for where that split
+ * re-render the live preview. See studio-engine.js (commit()) for where that split
  * happens.
  *
- * PROBLEM: storing full-resolution image snapshots for every action can
- * still exhaust memory on a long editing session with a large photo.
+ * PROBLEM: an unbounded stack grows forever on a long session.
  * SOLUTION: cap the stack at MAX_ENTRIES and drop the oldest entry once the
  * cap is hit -- undo history doesn't need to go back forever, just far
  * enough to recover from recent mistakes.

@@ -67,6 +67,8 @@
     name: 'Blur Studio',
     tagline: 'Linear, radial zoom, and wave blur modes for images and video.',
     accepts: ['image', 'video'],
+    // Tells the engine to keep redrawing still images while this is on.
+    animated: (p) => p.mode === 'wave' && p.animate,
     params: [
       { key: 'mode', label: 'Mode', type: 'select', options: ['linear', 'radial', 'wave'], default: 'linear' },
       { key: 'amount', label: 'Intensity', type: 'range', min: 0, max: 100, step: 1, default: 40 },

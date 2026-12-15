@@ -2,7 +2,7 @@
 
 **A sketchbook of effects for your photos and videos.**
 
-Eleven free, browser-based effect tools. Drop in an image or a clip, pick an
+Seventeen free, browser-based effect tools. Drop in an image or a clip, pick an
 effect, tweak it live, export. No sign-up, no server upload, no watermark.
 Every effect runs on your own device using the Canvas, `MediaRecorder` and
 Web Audio APIs built into the browser. With no backend doing the work there
@@ -15,26 +15,54 @@ design and code.
 
 ## What's in the kit
 
+PixelForge is effect generators only. There's no generic crop/adjust/filter
+editor. Every tool does one visual thing well.
+
+**Print and paper**
+
 | Tool | What it does |
 |---|---|
-| **Halftone** | Angled print-shop dot screen, with dots sized by darkness (circle, square or diamond). Covers the full frame at any screen angle. |
-| **ASCII** | Live text art in one ink or the source's own colors, with three character sets |
+| **Halftone** | Angled print-shop dot screen, with dots sized by darkness (circle, square or diamond). Covers the full frame at any angle. |
+| **Sketch** | Pencil drawing: Sobel-traced outlines, up to three layers of hatched shading, optional watercolor wash, paper grain |
+| **Contour** | Topographic iso-lines of brightness, as plain lines, elevation bands or posterized color. Can drift over time. |
 | **Dither** | Ordered Bayer or Floyd–Steinberg error diffusion, with optional pixel-art chunking |
-| **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
-| **Blocks** | Toy-brick mosaic with bevelled edges and raised studs |
+| **ASCII** | Live text art in one ink or the source's own colors, with three character sets |
 | **PointerFill** | Binarizes the image, then fills the light side with a tiled glyph pattern |
-| **Blur Studio** | Linear, radial-zoom and wave blur modes |
+| **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
+
+**Pixels and glitches**
+
+| Tool | What it does |
+|---|---|
 | **Glitch** | Channel shift, film grain, scanlines and datamosh-style block corruption |
-| **Glass** | Pushes pixels through a stable, seeded noise field for a rippled-glass look |
-| **Droste** | Recursive picture-in-picture zoom tunnel |
+| **Pixel Sort** | Sorts runs of pixels inside a brightness band by brightness, hue or saturation, for melting, streaking color |
+| **Blocks** | Toy-brick mosaic with bevelled edges and raised studs |
 | **BlobTrace** | Finds high-contrast points and joins them into a tracking-style network |
 
-All 11 accept **images and video**. Video re-renders every frame live and
-exports to WebM with its audio. **PulseSync** (beat-reactive pulses driven
-by a video's soundtrack) is marked "coming soon" on the home page. It needs
-a real-time audio-analysis pipeline (FFT beat detection feeding a modulation
-value into the render loop), which is a separate subsystem rather than
-another drop-in effect.
+**Lenses, time and rhythm**
+
+| Tool | What it does |
+|---|---|
+| **Kaleidoscope** | Mirrors one wedge of the picture into a 2–24 segment mandala, optionally spinning |
+| **Droste** | Recursive picture-in-picture zoom tunnel |
+| **Glass** | Pushes pixels through a stable, seeded noise field for a rippled-glass look |
+| **Blur Studio** | Linear, radial-zoom and wave blur modes |
+| **Slit-Scan** | Time displacement: each strip of the frame comes from a different moment, so motion stretches and bends |
+| **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack |
+
+All 17 accept **images and video**. Video re-renders every frame live and
+exports to WebM with its audio. Animated effects (PulseSync, Slit-Scan,
+spinning Kaleidoscope or Droste, drifting Contour, animated ReColor or Blur
+Studio) also run live on still images, and you can record those as a
+6-second WebM clip.
+
+**How PulseSync hears the beat:** while a video plays, the engine taps its
+sound through a Web Audio `AnalyserNode` and hands each frame's bass, mid,
+treble and overall level to the effect. PulseSync compares the bass against
+its own recent average, so a beat is a sudden jump above the norm, not a
+fixed loudness. That way it works on quiet and loud tracks alike. With no
+sound, or on a still image, a metronome at the tempo you set stands in for
+the music.
 
 ## The editor
 
@@ -52,8 +80,8 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Precise values** | Click any slider's number to type an exact value. Double-click a control's label to reset just that control. |
 | **Remembered settings** | Each tool remembers your last settings on this device (`localStorage`) |
 | **Share a link** | The link button copies a URL holding your exact settings. Opening it loads them. |
-| **Switch tools, keep your image** | The tool name in the top bar is a switcher. Your image comes along to the next tool. |
-| **Export** | PNG, JPG or WebP, or copy straight to the clipboard. Video exports WebM with audio and shows recording progress. You can also save or copy the current video frame as a PNG. |
+| **Switch tools, keep your image** | The tool name in the top bar is a switcher, grouped like the home page. Your image comes along to the next tool. |
+| **Export** | PNG, JPG or WebP, or copy straight to the clipboard. Animated effects on stills can be recorded as a 6-second WebM. Video exports WebM with audio and shows recording progress. You can also save or copy the current video frame as a PNG. |
 | **Trim video** | Playhead plus trim in/out sliders. Only the trimmed range loops and exports. |
 | **Shortcuts** | Press <kbd>?</kbd> for the full list |
 
@@ -86,7 +114,7 @@ It's a static site, so either drag and drop the folder or connect the repo.
 
 ## Architecture: one engine, many effect modules
 
-Every tool page is a ~30-line shell that loads a shared engine plus one
+Every tool page is a ~35-line shell that loads a shared engine plus one
 effect module:
 
 ```
@@ -106,9 +134,9 @@ pixelforge/
 │   │   ├── history.js            # Generic undo/redo stack
 │   │   └── sketch.js             # Roughen filter, sticky-note toasts, sample doodle, hand-drawn icons
 │   ├── effects/
-│   │   ├── registry.js           # PF.Effects.register()/.get(), display order, tool names
-│   │   └── <effect>.js           # One file per effect (11 total)
-│   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, export
+│   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
+│   │   └── <effect>.js           # One file per effect (17 total)
+│   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
     └── <effect-id>/index.html    # Loads the engine + one effect module, calls mount()
@@ -130,12 +158,23 @@ PF.Effects.register({
     // ...
   ],
   presets: { newsprint: { cellSize: 8, shape: 'circle', /* ... */ } },
-  apply(ctx, source, w, h, params, timeMs) {
+  apply(ctx, source, w, h, params, timeMs, info) {
     // Draw the effect onto ctx, reading from `source` (a <canvas> for
     // images, the live <video> element for video) at size w×h.
   },
 });
 ```
+
+Optional schema fields:
+
+| Field | Effect |
+|---|---|
+| `animated` | `true` or `(params) => boolean`. While true, still images are redrawn every frame, and the export menu offers a WebM clip. |
+| `wantsAudio` | The engine attaches an `AnalyserNode` to the video's sound and fills `info.audio` (`active`, `level`, `bass`, `mid`, `treble`, each 0–1) every frame |
+| `note` | A short how-to shown as a sticky note at the top of the settings rail |
+
+`info.isStatic` is `true` for still images, which lets time-based effects
+like Slit-Scan supply their own motion.
 
 `studio-engine.js` reads that schema and builds the whole editor. Range
 params become sliders with a typeable value. Selects with four or fewer
@@ -158,10 +197,10 @@ detection.
 
 ## Adding a new effect
 
-1. Create `js/effects/your-effect.js`. Write one `apply(ctx, source, w, h, params, timeMs)` function and call `PF.Effects.register({...})` with your param schema.
+1. Create `js/effects/your-effect.js`. Write one `apply(ctx, source, w, h, params, timeMs, info)` function and call `PF.Effects.register({...})` with your param schema.
 2. Create `tools/your-effect/index.html`: copy any existing tool page and change the effect script and the `mount()` id.
-3. Add `'your-effect'` to `ORDER`, and its display name to `NAMES`, in `js/effects/registry.js`.
-4. On the home page, add a `.tool-card` with `data-effect="your-effect"` to the grid in `index.html` and a `<script>` tag for the module. Its thumbnail renders itself.
+3. In `js/effects/registry.js`, add the id to a group in `GROUPS` and its display name to `NAMES`.
+4. On the home page, add a `.tool-card` with `data-effect="your-effect"` to that group's grid in `index.html`, plus a `<script>` tag for the module. Its thumbnail renders itself.
 
 A typical slider/select/color/toggle effect needs no changes to `studio-engine.js`.
 
@@ -169,7 +208,9 @@ A typical slider/select/color/toggle effect needs no changes to `studio-engine.j
 
 - **Video export re-encodes to WebM (VP8/VP9 + Opus)**, not a lossless cut of the original. With no server-side `ffmpeg`, trimming works by re-recording the trimmed range live via `MediaRecorder`, so export takes as long as the clip plays. Browsers without in-browser recording (older Safari especially) get WebM export disabled with an explanation, and can still save frames as PNG.
 - **Working resolution is capped** at 1800px on the longest side for images and 720px for video, to keep the live preview smooth. Exports come from that working resolution.
-- **ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** ASCII costs one `fillText()` per character cell. Floyd–Steinberg is inherently sequential, because each pixel depends on the one before it. Both run, but may not hold a smooth frame rate on long or large clips.
+- **Sketch, ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** Sketch runs edge detection and hatching on every pixel (about 100 ms per frame on a 1200 × 900 image). ASCII costs one `fillText()` per character cell. Floyd–Steinberg is inherently sequential. All of them run, but may not hold a smooth frame rate on large clips.
+- **PulseSync's beat detection is an energy-based heuristic** on the bass band, not tempo tracking. It catches kicks and strong bass hits well, but can miss beats in music without a clear low end. Raise *Beat sensitivity* for those.
+- **Slit-Scan keeps up to 90 recent frames in memory**, so at the 720px video cap it uses roughly 100 MB while open.
 - **The tool switcher carries images, not videos.** A video's object URL dies with the page, so after switching you'll need to reopen the clip. Very large images that exceed the browser's `sessionStorage` quota fall back to a high-quality JPEG handoff, or aren't carried over at all.
 - **BlobTrace is not real computer-vision blob detection** (no SIFT, optical flow or similar). It's a lightweight approximation (coarse-grid local-contrast scoring plus greedy point selection), chosen because it's cheap enough to rerun on every video frame. See `effects/blobtrace.js`.
 - **The hand-drawn outlines rely on SVG filters on CSS pseudo-elements.** Where a browser doesn't apply them, you still get the asymmetric hand-cut corners, just without the wobble.

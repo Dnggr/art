@@ -60,6 +60,8 @@
     name: 'Droste',
     tagline: 'Recursive picture-in-picture zoom tunnel.',
     accepts: ['image', 'video'],
+    // Tells the engine to keep redrawing still images while this is on.
+    animated: (p) => p.spin,
     params: [
       { key: 'iterations', label: 'Depth', type: 'range', min: 1, max: 14, step: 1, default: 7 },
       { key: 'scale', label: 'Shrink per layer', type: 'range', min: 50, max: 95, step: 1, default: 78 },

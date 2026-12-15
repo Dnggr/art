@@ -7,30 +7,32 @@
  * inline <script> at the very bottom of each tool page, after everything
  * else has loaded.
  *
- * This is what makes adding a 12th effect cheap: write one file that calls
- * PF.Effects.register({...}), add one ~10-line HTML page that loads it,
- * done -- no changes needed to the engine itself.
+ * This is what makes adding an effect cheap: write one file that calls
+ * PF.Effects.register({...}), add one small HTML page that loads it, list
+ * it in GROUPS + NAMES below -- no changes needed to the engine itself.
  */
 window.PF = window.PF || {};
 
 PF.Effects = {
   _list: {},
 
-  // Fixed display order for "MOD.XX" numbering -- shared by index.html's
-  // gallery cards and each tool page's transport-bar title, so the same
-  // effect always shows the same number everywhere.
-  ORDER: [
-    'halftone', 'ascii', 'dither', 'recolor', 'blocks',
-    'pointerfill', 'blur-studio', 'glitch', 'glass', 'droste', 'blobtrace',
+  // Tool groups, in display order. Shared by the home page sections and
+  // the editor's tool switcher, so a tool always sits in the same place.
+  GROUPS: [
+    { name: 'Print and paper', ids: ['halftone', 'sketch', 'contour', 'dither', 'ascii', 'pointerfill', 'recolor'] },
+    { name: 'Pixels and glitches', ids: ['glitch', 'pixelsort', 'blocks', 'blobtrace'] },
+    { name: 'Lenses, time and rhythm', ids: ['kaleidoscope', 'droste', 'glass', 'blur-studio', 'slitscan', 'pulsesync'] },
   ],
 
   // Display names for every tool, available even on pages that only load
   // ONE effect module (each tool page). The editor's tool switcher reads
-  // this so it can list every tool without loading all 11 modules.
+  // this so it can list every tool without loading all the modules.
   NAMES: {
-    halftone: 'Halftone', ascii: 'ASCII', dither: 'Dither', recolor: 'ReColor',
-    blocks: 'Blocks', pointerfill: 'PointerFill', 'blur-studio': 'Blur Studio',
-    glitch: 'Glitch', glass: 'Glass', droste: 'Droste', blobtrace: 'BlobTrace',
+    halftone: 'Halftone', sketch: 'Sketch', contour: 'Contour', dither: 'Dither',
+    ascii: 'ASCII', pointerfill: 'PointerFill', recolor: 'ReColor',
+    glitch: 'Glitch', pixelsort: 'Pixel Sort', blocks: 'Blocks', blobtrace: 'BlobTrace',
+    kaleidoscope: 'Kaleidoscope', droste: 'Droste', glass: 'Glass', 'blur-studio': 'Blur Studio',
+    slitscan: 'Slit-Scan', pulsesync: 'PulseSync',
   },
 
   /**
@@ -41,7 +43,10 @@ PF.Effects = {
    *   accepts: ('image'|'video')[],
    *   params: Array<{key:string, label:string, type:'range'|'select'|'toggle'|'color', min?:number, max?:number, step?:number, default:*, options?:string[]}>,
    *   presets?: Record<string, Record<string, *>>,
-   *   apply: (ctx: CanvasRenderingContext2D, source: HTMLCanvasElement|HTMLVideoElement, w: number, h: number, params: object, timeMs: number) => void,
+   *   animated?: boolean | ((params: object) => boolean),  // keep redrawing stills while true
+   *   wantsAudio?: boolean,                                  // engine feeds info.audio from the video's sound
+   *   apply: (ctx: CanvasRenderingContext2D, source: HTMLCanvasElement|HTMLVideoElement, w: number, h: number, params: object, timeMs: number,
+   *           info?: { isStatic: boolean, audio: { active: boolean, level: number, bass: number, mid: number, treble: number } }) => void,
    * }} mod
    */
   register(mod) {
@@ -50,5 +55,10 @@ PF.Effects = {
 
   get(id) {
     return this._list[id];
+  },
+
+  /** Every tool id, flattened in group order. */
+  get ORDER() {
+    return this.GROUPS.reduce((all, g) => all.concat(g.ids), []);
   },
 };

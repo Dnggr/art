@@ -319,6 +319,18 @@ body { overflow: hidden; }
   background: linear-gradient(transparent 55%, var(--highlighter-soft) 55%, var(--highlighter-soft) 90%, transparent 90%);
 }
 
+.rail-note {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--sticky);
+  color: var(--graphite);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  box-shadow: 1px 5px 12px -6px rgba(46, 45, 51, 0.45);
+  transform: rotate(-1deg);
+}
+
 .preset-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .preset-row .btn { font-size: var(--text-sm); padding: 6px 12px 7px; }
 
