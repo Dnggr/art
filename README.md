@@ -1,9 +1,14 @@
 # PixelForge
 
-**A sketchbook of effects for your photos and videos.**
+**Turn your photos and videos into niche art.**
 
-Twenty-six free, browser-based effect tools. Drop in an image or a clip, pick an
-effect, tweak it live, export. No sign-up, no server upload, no watermark.
+Twenty-six free, browser-based tools, each one a specific niche art form:
+risograph zines, ballpoint notebook doodles, sumi-e ink wash, cyanotype sun
+prints, cross-stitch, stained glass, struck coins, VHS tape, CCTV footage,
+darkroom contact sheets, toy-camera film, acid posters, trail maps and more.
+Each tool's default output is already the finished look; presets switch
+between related looks in the same family. Drop in an image or a clip, tweak
+it live, export. No sign-up, no server upload, no watermark.
 Every effect runs on your own device using the Canvas, `MediaRecorder` and
 Web Audio APIs built into the browser. With no backend doing the work there
 is no per-user cost, so it can stay free.
@@ -22,39 +27,39 @@ editor. Every tool does one visual thing well.
 
 | Tool | What it does |
 |---|---|
-| **Halftone** | Angled print-shop dot screen, with dots sized by darkness (circle, square or diamond). Covers the full frame at any angle. |
-| **Sketch** | Pencil drawing: Sobel-traced outlines, up to four layers of hatched shading plus a graphite smudge in the deepest shadows, optional watercolor wash, paper grain |
-| **Brushwork** | Repaints the picture in directional brush strokes that follow its edges, in three passes from broad to fine (oil, watercolor or felt marker), optionally on canvas texture. Brush size scales with the frame, so a phone clip and a big photo look alike. |
-| **Contour** | Topographic iso-lines of brightness, as plain lines, elevation bands or posterized color. Can drift over time. |
-| **Dither** | Ordered Bayer or Floyd–Steinberg error diffusion, with optional pixel-art chunking |
-| **ASCII** | Live text art in one ink or the source's own colors, with three character sets and a contrast stretch so dim shots still use the full range of characters |
+| **Riso Print** | Risograph zine print: the picture is split into 1–3 spot inks (pink + blue, teal + orange, three-color zine), each on its own screen and angle (dots, stochastic, squares, diamonds or lines), overprinted multiply-style on off-white paper with misregistration, patchy ink, ragged dots and paper fibre. *Newsprint* keeps the classic single-ink dot. |
+| **Ballpoint** | Blue biro doodle on ruled notebook paper (red margin, punched holes): hatching cut into tapered strokes with pressure variation, overlap darkening and ink blobs. Also fineliner on graph paper, pencil on plain paper, and chalk on a framed chalkboard. Paper and stroke pattern are cached. |
+| **Ink Wash** | East-Asian ink wash (sumi-e): three ink dilutions with bleeding rims, dry-brush bristle strokes along the shapes, empty rice paper fading to the borders, fibres, and a red seal with original geometric cuts. *Splash ink* adds spatter; *impasto* and *watercolor* keep the old directional brush-stroke painting. |
+| **Trail Map** | Printed hiking map: smooth brown contours with every fifth line bolder and labelled with its elevation, green-to-tan elevation tint, a dashed trail climbing to a summit marker, grid ticks, north arrow and scale bar. Also nautical chart (coastline, depth soundings, compass rose), neon night topo and blueprint survey. |
+| **Pocket LCD** | Low-res dithered screens in their own housings: a 4-shade green handheld LCD with pixel gaps and ghosting, a 1-bit desktop window, a four-color monitor with scanlines, and e-ink. Bayer or Floyd–Steinberg, adjustable screen width, levels and contrast. |
+| **Terminal** | ASCII art on a phosphor CRT: glow, scanlines, rounded tube, status line, editable prompt and a blinking cursor. Amber monitor, a 16-color BBS screen, and a typewriter page (Courier ink with jitter, uneven ink and overstrikes). Characters are stamped from a cached glyph atlas, with a contrast stretch for dim shots. |
 | **Spreadsheet** | Turns the picture into a filled-in spreadsheet: every cell is a pixel, with column letters, row numbers and a selection box. *Source colors* builds a palette of 2–24 colors from your own picture (median cut); the other palettes are office chart, heatmap, green screen and pastel. Size is set in rows, so detail doesn't depend on resolution. Cells can show their hex value or a number. |
 | **Front Page** | Puts your picture on a newspaper front page with masthead, headline, columns and an issue price, in nine languages (including Japanese, Korean, Arabic right-to-left and Hindi). It can cut between languages on a beat for a match-cut loop. Type your own masthead and headline. |
 | **Callouts** | Numbered markers on the parts of your picture. The default look is a cyberpunk HUD: the picture is graded through a dark-to-neon ramp (driven by the three color pickers) with a red/blue channel split, scanlines and a vignette; glowing lines run to clipped number tags (01 02 03), points get targeting brackets that pulse on video, and tags flicker now and then. Tap the picture to place up to 12 points (tap again to remove), or let it pick the most detailed spots and follow them on video. Presets: neon hud, acid signal (animated), blackout, plus the printed looks: museum plate, blueprint, hand notes and reel intro. Names are optional (beside the numbers or in a key). |
-| **PointerFill** | Rebuilds the picture from a grid of tiny glyphs. *Shade* sizes each glyph by brightness and turns the pointers to follow the picture's edges. *Mask* is a hard black/white cut with an automatic (Otsu) threshold. |
-| **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
+| **Cursor Art** | The picture rebuilt from tiny 1-bit mouse pointers that size by tone and turn to follow edges, inside a retro desktop window (title bar, menus, status bar with the pointer count) on a teal desktop. Also hourglass *loading*, green block *terminal cursor*, and the old plain field. Shade or hard mask (Otsu) fill. |
+| **Cyanotype** | Antique photo processes: Prussian-blue sun print in a brushed patch of emulsion with streaky edges, cold-press paper texture and age stains; van dyke brown; albumen sepia in an oval card mount. *Toned duotone* keeps the old two-color gradient map with optional hue drift. |
 
 **Pixels and glitches**
 
 | Tool | What it does |
 |---|---|
-| **Glitch** | Channel shift, film grain, scanlines and datamosh-style block corruption |
-| **Pixel Sort** | Sorts runs of pixels inside a brightness band by brightness, hue or saturation, for melting, streaking color |
-| **Grid Split** | Cuts the frame into a grid and gives each panel its own treatment (halftone, thermal, glitch, pixel, mono, invert), arranged randomly, as a checkerboard, diagonally or all the same. Panels can reshuffle on a tempo. |
-| **Cells** | Breaks the picture into irregular Voronoi cells, flat, shaded or as stained glass with leading. *Detail* splits the busiest areas (eyes, mouth, hair) into smaller cells so faces stay recognizable. Cells can drift. |
-| **Blocks** | Toy-brick mosaic with bevelled edges and raised studs |
-| **BlobTrace** | Finds high-contrast points and joins them into a tracking-style network. Choose ring, box, crosshair or dot markers, straight, curved or dashed links, how many links per point, and coordinate labels. |
+| **VHS** | Worn home-video tape: picture re-recorded at tape resolution, color smeared and offset from brightness, wobbling lines, tracking bands that roll on video, head-switching noise, dropouts, and a blocky on-screen display (PLAY ▶, SP, date). Camcorder adds REC, battery and timecode. *Digital glitch* keeps the old channel-shift and block corruption. |
+| **Pixel Sort** | Glitch art: sorts runs of pixels in a brightness band (horizontal, vertical or both) into melting streaks with ragged ends, plus datamosh macroblocks, vaporwave or datamosh palettes, channel split, scanlines and grain. |
+| **Contact Sheet** | Darkroom contact sheet: the picture as frames on crooked film strips with sprocket holes and edge print (frame numbers, ▸12A), each cropped and exposed a little differently, on paper or a light table, with a red grease-pencil pick. *Proof marked up* adds crop brackets, X'd rejects and a note; medium format uses square frames. *Pop panels* keeps the old per-panel effects grid. |
+| **Stained Glass** | Leaded stained glass: Voronoi pieces snapped to jewel colors, with glowing centres, dark rims, streaks and seed bubbles, rounded lead came, and painted detail so faces come back. Gothic arch window on a brick wall, rose window, or a glass lamp shade; *mosaic tiles* keeps the old look. *Detail* makes pieces smaller where the picture is busy. |
+| **Cross-Stitch** | Cross-stitch on aida cloth: the picture reduced to a set number of floss colors (median cut + k-means, stable on video), each cell a shaded X of thread with sheen, optional oval wooden hoop. Also fuse beads on a pegboard and toy bricks with studs. |
+| **BlobTrace** | Finds high-contrast points and turns them into a sci-fi tracker (ID-tagged boxes, confidence bars, network lines, HUD readout), a constellation map, an evidence board with red string and pins, or plain minimal lines. IDs stay with points on video. |
 
 **Lenses, time and rhythm**
 
 | Tool | What it does |
 |---|---|
-| **Lens** | Fisheye camera: a circular or full-frame lens with adjustable field of view and zoom, plus night-vision and thermal modes with grain, scanlines, vignette and a reticle |
-| **Kaleidoscope** | Mirrors one wedge of the picture into a 2–24 segment mandala, optionally spinning |
-| **Droste** | Recursive picture-in-picture zoom tunnel |
-| **Glass** | Pushes pixels through a stable, seeded noise field for a rippled-glass look |
-| **Relief** | Carves the picture into stone, plaster, chrome, gold or your own two colors, lit from an angle you choose. The light can orbit. |
-| **Blur Studio** | Linear, radial-zoom, spin and wave blur modes |
+| **CCTV** | Security-camera footage: wide fisheye, grey-green low-res picture, interlacing, noise, CAM label, blinking REC and a date and clock that tick on video, optional 4-up monitor. Night vision (crosshair), thermal (with a temperature bar) and door-viewer peephole are presets. |
+| **Acid Poster** | 1960s psychedelic poster: a kaleidoscope mandala posterized to five flat fluoro inks, with a dripping melt, ripple bands, a wavy border and print grain; the melt can flow. Op-art (black and white rings), blacklight, and the plain kaleidoscope are presets. |
+| **Droste** | Your picture hung in a gallery frame inside itself, forever: gilded, black-with-mat or mirror frames on a textured wall, wound into a spiral or a straight tunnel, with an endless animated zoom. |
+| **Fluted Glass** | The picture behind reeded, frosted, glass-block or rain-wet glass (drops refract the scene), mounted as a minimal poster with a caption, glass type and an accent square. |
+| **Coin** | Struck coin or medal: the picture as a soft relief in a round field with a beaded circle, raised lettering on the rim (your own text), a reeded edge and contact shadow; gold, silver or bronze with wear and verdigris. *Stone tablet* keeps the old full-frame relief (stone, plaster, chrome, gold). |
+| **Toy Camera** | Plastic toy-camera photo: sharp middle, soft dark corners, toy-film, cross-processed or faded colors, grain, warm light leaks, and a square print border, instant-film card or film edge. The old linear, radial (zoom burst), spin and wave blurs are still under Blur. |
 | **Slit-Scan** | Time displacement: each strip of the frame comes from a different moment, so motion stretches and bends |
 | **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
 | **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack or a song you add |
@@ -62,9 +67,10 @@ editor. Every tool does one visual thing well.
 All 26 accept **images and video**. Video re-renders every frame live and
 exports with its audio, as **MP4** where the browser can record it (current
 Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
-Slit-Scan, Time Stack, Front Page cuts, reshuffling Grid Split, drifting
-Cells or Contour, orbiting Relief, spinning Kaleidoscope or Droste, animated
-ReColor or wave Blur) also run live on still images, and you can record those
+Slit-Scan, Time Stack, Front Page cuts, Callouts draw-in, the Terminal cursor,
+pop panels on Contact Sheet, drifting Stained Glass or Trail Map, orbiting
+Coin light, flowing Acid Poster, Droste zoom, Cyanotype hue drift or the
+Toy Camera wave blur) also run live on still images, and you can record those
 as a 6-second clip.
 
 **How PulseSync hears the beat:** the engine taps the sound through a Web
@@ -246,8 +252,8 @@ loop for video, so settings never need to trigger a redraw explicitly.
 Files carry header comments on their role, plus inline `PROBLEM:` /
 `SOLUTION:` notes at the tricky parts. Those cover the video-export audio
 graph, carrying an image between tool pages through `sessionStorage`, why
-the roughen filter sits on a pseudo-element, why Halftone walks its lattice
-in rotated space, why Glass pre-expands its noise field, and why BlobTrace's
+the roughen filter sits on a pseudo-element, why Riso Print walks each ink's
+lattice in rotated space, and why BlobTrace's
 point selection is a deliberately simplified stand-in for real blob
 detection.
 
@@ -264,11 +270,11 @@ A typical slider/select/color/toggle effect needs no changes to `studio-engine.j
 
 - **Video export re-encodes**, not a lossless cut of the original. With no server-side `ffmpeg`, trimming works by re-recording the trimmed range live via `MediaRecorder`, so export takes as long as the clip plays. The format is whatever the browser can record: MP4 (H.264) where supported, WebM (VP8/VP9 + Opus) otherwise. Browsers without in-browser recording get clip export disabled with an explanation, and can still save frames as PNG.
 - **Working resolution is capped** at 1800px on the longest side for images and 720px for video, to keep the live preview smooth. Exports come from that working resolution.
-- **Brushwork, Sketch, Relief, Time Stack, Cells, ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** On a 1200 × 900 image, Brushwork takes about 170 ms per frame (thousands of seeded strokes, batched by color into a few hundred draw calls), Sketch and Relief about 100 ms (per-pixel edges and lighting), Time Stack about 90 ms and Cells about 70 ms. ASCII costs one `fillText()` per character cell, and Floyd–Steinberg is inherently sequential. All of them run, but may not hold a smooth frame rate on large clips.
+- **Some looks are heavy on video.** Measured in headless Chromium on an 896 × 1195 photo: Ink Wash's *impasto* and *watercolor* presets take about 130–180 ms per frame (the brush-stroke painter), Time Stack about 90 ms, and Riso Print with three inks, Ballpoint, Pixel Sort's *shatter* and Stained Glass about 55–80 ms. Every default look stays under about 80 ms on stills and runs near real time on 720p-capped video, but large clips on slow machines may drop frames. Typewriter (Terminal) is the slowest screen look on video, about 40 ms a frame.
 - **PulseSync's beat detection is an energy-based heuristic** on the bass band, not tempo tracking. It catches kicks and strong bass hits well, but can miss beats in music without a clear low end. Raise *Beat sensitivity* for those.
 - **Slit-Scan keeps up to 90 recent frames in memory, and Time Stack up to 120**, so at the 720px video cap they use roughly 100–150 MB while open.
 - **The camera needs HTTPS** (or `localhost`). Browsers refuse camera access on plain `http://` pages and on `file://`, so serve the site over HTTPS (GitHub Pages, Netlify and the others do this for you) to use it.
-- **GIFs are big and limited to 256 colors.** Grainy or noisy effects (Glitch, film grain, Brushwork) compress poorly: a 10-second clip can reach 5–8 MB. MP4 is far smaller if the destination accepts it.
+- **GIFs are big and limited to 256 colors.** Grainy or noisy looks (VHS, Toy Camera, Riso Print, Ink Wash) compress poorly: a 10-second clip can reach 5–8 MB. MP4 is far smaller if the destination accepts it.
 - **Auto light adds one pixel read per frame** (a few milliseconds at the 720px video cap). Set it to 0 if you want the raw source, or if an effect is already struggling for frame rate.
 - **MP4 audio is whatever the browser records.** Chrome may put Opus audio inside the MP4, which some phone galleries and older players won't play. If a clip plays silent somewhere, open it in a browser or VLC, or re-export from Safari, which records AAC.
 - **Front Page uses your system's fonts for non-Latin scripts.** Japanese, Korean, Russian, Arabic and Hindi copy render in whatever serif font your device has for that script, so the look varies between machines.
