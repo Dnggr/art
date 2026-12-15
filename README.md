@@ -2,7 +2,7 @@
 
 **A sketchbook of effects for your photos and videos.**
 
-Seventeen free, browser-based effect tools. Drop in an image or a clip, pick an
+Twenty-five free, browser-based effect tools. Drop in an image or a clip, pick an
 effect, tweak it live, export. No sign-up, no server upload, no watermark.
 Every effect runs on your own device using the Canvas, `MediaRecorder` and
 Web Audio APIs built into the browser. With no backend doing the work there
@@ -24,9 +24,12 @@ editor. Every tool does one visual thing well.
 |---|---|
 | **Halftone** | Angled print-shop dot screen, with dots sized by darkness (circle, square or diamond). Covers the full frame at any angle. |
 | **Sketch** | Pencil drawing: Sobel-traced outlines, up to three layers of hatched shading, optional watercolor wash, paper grain |
+| **Brushwork** | Repaints the picture in directional brush strokes that follow its edges, in three passes from broad to fine (oil, watercolor or felt marker), optionally on canvas texture |
 | **Contour** | Topographic iso-lines of brightness, as plain lines, elevation bands or posterized color. Can drift over time. |
 | **Dither** | Ordered Bayer or Floyd–Steinberg error diffusion, with optional pixel-art chunking |
 | **ASCII** | Live text art in one ink or the source's own colors, with three character sets |
+| **Spreadsheet** | Turns the picture into a filled-in spreadsheet: every cell is a pixel, with column letters, row numbers and a selection box. Palettes: source colors, office chart, heatmap, green screen, pastel. Cells can show their hex value or a number. |
+| **Front Page** | Puts your picture on a newspaper front page with masthead, headline, columns and an issue price, in nine languages (including Japanese, Korean, Arabic right-to-left and Hindi). It can cut between languages on a beat for a match-cut loop. Type your own masthead and headline. |
 | **PointerFill** | Binarizes the image, then fills the light side with a tiled glyph pattern |
 | **ReColor** | Duotone gradient-map recoloring with an optional slow hue drift |
 
@@ -36,33 +39,45 @@ editor. Every tool does one visual thing well.
 |---|---|
 | **Glitch** | Channel shift, film grain, scanlines and datamosh-style block corruption |
 | **Pixel Sort** | Sorts runs of pixels inside a brightness band by brightness, hue or saturation, for melting, streaking color |
+| **Grid Split** | Cuts the frame into a grid and gives each panel its own treatment (halftone, thermal, glitch, pixel, mono, invert), arranged randomly, as a checkerboard, diagonally or all the same. Panels can reshuffle on a tempo. |
+| **Cells** | Breaks the picture into irregular Voronoi cells, flat, shaded or as stained glass with leading. Cells can drift. |
 | **Blocks** | Toy-brick mosaic with bevelled edges and raised studs |
-| **BlobTrace** | Finds high-contrast points and joins them into a tracking-style network |
+| **BlobTrace** | Finds high-contrast points and joins them into a tracking-style network. Choose ring, box, crosshair or dot markers, straight, curved or dashed links, how many links per point, and coordinate labels. |
 
 **Lenses, time and rhythm**
 
 | Tool | What it does |
 |---|---|
+| **Lens** | Fisheye camera: a circular or full-frame lens with adjustable field of view and zoom, plus night-vision and thermal modes with grain, scanlines, vignette and a reticle |
 | **Kaleidoscope** | Mirrors one wedge of the picture into a 2–24 segment mandala, optionally spinning |
 | **Droste** | Recursive picture-in-picture zoom tunnel |
 | **Glass** | Pushes pixels through a stable, seeded noise field for a rippled-glass look |
-| **Blur Studio** | Linear, radial-zoom and wave blur modes |
+| **Relief** | Carves the picture into stone, plaster, chrome, gold or your own two colors, lit from an angle you choose. The light can orbit. |
+| **Blur Studio** | Linear, radial-zoom, spin and wave blur modes |
 | **Slit-Scan** | Time displacement: each strip of the frame comes from a different moment, so motion stretches and bends |
-| **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack |
+| **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
+| **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack or a song you add |
 
-All 17 accept **images and video**. Video re-renders every frame live and
-exports to WebM with its audio. Animated effects (PulseSync, Slit-Scan,
-spinning Kaleidoscope or Droste, drifting Contour, animated ReColor or Blur
-Studio) also run live on still images, and you can record those as a
-6-second WebM clip.
+All 25 accept **images and video**. Video re-renders every frame live and
+exports with its audio, as **MP4** where the browser can record it (current
+Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
+Slit-Scan, Time Stack, Front Page cuts, reshuffling Grid Split, drifting
+Cells or Contour, orbiting Relief, spinning Kaleidoscope or Droste, animated
+ReColor or wave Blur) also run live on still images, and you can record those
+as a 6-second clip.
 
-**How PulseSync hears the beat:** while a video plays, the engine taps its
-sound through a Web Audio `AnalyserNode` and hands each frame's bass, mid,
-treble and overall level to the effect. PulseSync compares the bass against
-its own recent average, so a beat is a sudden jump above the norm, not a
-fixed loudness. That way it works on quiet and loud tracks alike. With no
-sound, or on a still image, a metronome at the tempo you set stands in for
-the music.
+**How PulseSync hears the beat:** the engine taps the sound through a Web
+Audio `AnalyserNode` and hands each frame's bass, mid, treble and overall
+level to the effect. PulseSync compares the bass against its own recent
+average, so a beat is a sudden jump above the norm, not a fixed loudness.
+That way it works on quiet and loud tracks alike. With no sound, a metronome
+at the tempo you set stands in for the music.
+
+**Add a song:** PulseSync's rail has a *Soundtrack* section. Add any audio
+file and it plays on a loop with your picture or video, drives the beat
+detection, and goes into the export: *Record N s with the song* saves a clip
+(up to 60 s) with the song's audio in it. That turns a single photo into a
+beat-synced music clip.
 
 ## The editor
 
@@ -81,7 +96,9 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Remembered settings** | Each tool remembers your last settings on this device (`localStorage`) |
 | **Share a link** | The link button copies a URL holding your exact settings. Opening it loads them. |
 | **Switch tools, keep your image** | The tool name in the top bar is a switcher, grouped like the home page. Your image comes along to the next tool. |
-| **Export** | PNG, JPG or WebP, or copy straight to the clipboard. Animated effects on stills can be recorded as a 6-second WebM. Video exports WebM with audio and shows recording progress. You can also save or copy the current video frame as a PNG. |
+| **Export** | PNG, JPG or WebP, or copy straight to the clipboard. Animated effects on stills can be recorded as a 6-second clip. Video exports with audio and shows recording progress. Clips are MP4 where the browser can record it, WebM otherwise; the menu says which. You can also save or copy the current video frame as a PNG. |
+| **Soundtrack** | On tools that react to sound, add a song. It loops with the play button and is mixed into recorded clips. |
+| **Text** | Tools with words (Front Page) get plain text boxes, and every edit is undoable like any other setting |
 | **Trim video** | Playhead plus trim in/out sliders. Only the trimmed range loops and exports. |
 | **Shortcuts** | Press <kbd>?</kbd> for the full list |
 
@@ -132,10 +149,11 @@ pixelforge/
 │   │   ├── noise.js              # Seeded PRNG + smooth value-noise field (used by Glass)
 │   │   ├── download.js           # Canvas/Blob → saved file helpers
 │   │   ├── history.js            # Generic undo/redo stack
-│   │   └── sketch.js             # Roughen filter, sticky-note toasts, sample doodle, hand-drawn icons
+│   │   ├── sketch.js             # Roughen filter, sticky-note toasts, sample doodle, hand-drawn icons
+│   │   └── fx.js                 # Shared effect helpers: seeded RNG and hash, color ramps, cached pixel reads, frame history
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
-│   │   └── <effect>.js           # One file per effect (17 total)
+│   │   └── <effect>.js           # One file per effect (25 total)
 │   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
@@ -169,12 +187,15 @@ Optional schema fields:
 
 | Field | Effect |
 |---|---|
-| `animated` | `true` or `(params) => boolean`. While true, still images are redrawn every frame, and the export menu offers a WebM clip. |
-| `wantsAudio` | The engine attaches an `AnalyserNode` to the video's sound and fills `info.audio` (`active`, `level`, `bass`, `mid`, `treble`, each 0–1) every frame |
+| `animated` | `true` or `(params) => boolean`. While true, still images are redrawn every frame, and the export menu offers a recorded clip. |
+| `wantsAudio` | The engine attaches an `AnalyserNode` to the video's sound, adds the *Soundtrack* section for a song, and fills `info.audio` (`active`, `level`, `bass`, `mid`, `treble`, each 0–1) every frame |
 | `note` | A short how-to shown as a sticky note at the top of the settings rail |
 
 `info.isStatic` is `true` for still images, which lets time-based effects
-like Slit-Scan supply their own motion.
+like Slit-Scan and Time Stack supply their own motion.
+
+Param types are `range`, `select`, `toggle`, `color` and `text` (with an
+optional `maxLength`).
 
 `studio-engine.js` reads that schema and builds the whole editor. Range
 params become sliders with a typeable value. Selects with four or fewer
@@ -206,11 +227,13 @@ A typical slider/select/color/toggle effect needs no changes to `studio-engine.j
 
 ## Known limitations
 
-- **Video export re-encodes to WebM (VP8/VP9 + Opus)**, not a lossless cut of the original. With no server-side `ffmpeg`, trimming works by re-recording the trimmed range live via `MediaRecorder`, so export takes as long as the clip plays. Browsers without in-browser recording (older Safari especially) get WebM export disabled with an explanation, and can still save frames as PNG.
+- **Video export re-encodes**, not a lossless cut of the original. With no server-side `ffmpeg`, trimming works by re-recording the trimmed range live via `MediaRecorder`, so export takes as long as the clip plays. The format is whatever the browser can record: MP4 (H.264) where supported, WebM (VP8/VP9 + Opus) otherwise. Browsers without in-browser recording get clip export disabled with an explanation, and can still save frames as PNG.
 - **Working resolution is capped** at 1800px on the longest side for images and 720px for video, to keep the live preview smooth. Exports come from that working resolution.
-- **Sketch, ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** Sketch runs edge detection and hatching on every pixel (about 100 ms per frame on a 1200 × 900 image). ASCII costs one `fillText()` per character cell. Floyd–Steinberg is inherently sequential. All of them run, but may not hold a smooth frame rate on large clips.
+- **Brushwork, Sketch, Relief, Time Stack, Cells, ASCII and Floyd–Steinberg Dither are the heaviest effects on video.** On a 1200 × 900 image, Brushwork takes about 170 ms per frame (thousands of seeded strokes), Sketch and Relief about 100 ms (per-pixel edges and lighting), Time Stack about 90 ms and Cells about 70 ms. ASCII costs one `fillText()` per character cell, and Floyd–Steinberg is inherently sequential. All of them run, but may not hold a smooth frame rate on large clips.
 - **PulseSync's beat detection is an energy-based heuristic** on the bass band, not tempo tracking. It catches kicks and strong bass hits well, but can miss beats in music without a clear low end. Raise *Beat sensitivity* for those.
-- **Slit-Scan keeps up to 90 recent frames in memory**, so at the 720px video cap it uses roughly 100 MB while open.
+- **Slit-Scan keeps up to 90 recent frames in memory, and Time Stack up to 120**, so at the 720px video cap they use roughly 100–150 MB while open.
+- **Front Page uses your system's fonts for non-Latin scripts.** Japanese, Korean, Russian, Arabic and Hindi copy render in whatever serif font your device has for that script, so the look varies between machines.
+- **Recording with a song plays the song in real time**, so a 30-second clip takes 30 seconds to record. The browser tab needs to stay visible while it records.
 - **The tool switcher carries images, not videos.** A video's object URL dies with the page, so after switching you'll need to reopen the clip. Very large images that exceed the browser's `sessionStorage` quota fall back to a high-quality JPEG handoff, or aren't carried over at all.
 - **BlobTrace is not real computer-vision blob detection** (no SIFT, optical flow or similar). It's a lightweight approximation (coarse-grid local-contrast scoring plus greedy point selection), chosen because it's cheap enough to rerun on every video frame. See `effects/blobtrace.js`.
 - **The hand-drawn outlines rely on SVG filters on CSS pseudo-elements.** Where a browser doesn't apply them, you still get the asymmetric hand-cut corners, just without the wobble.

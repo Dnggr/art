@@ -19,20 +19,40 @@ PF.Effects = {
   // Tool groups, in display order. Shared by the home page sections and
   // the editor's tool switcher, so a tool always sits in the same place.
   GROUPS: [
-    { name: 'Print and paper', ids: ['halftone', 'sketch', 'contour', 'dither', 'ascii', 'pointerfill', 'recolor'] },
-    { name: 'Pixels and glitches', ids: ['glitch', 'pixelsort', 'blocks', 'blobtrace'] },
-    { name: 'Lenses, time and rhythm', ids: ['kaleidoscope', 'droste', 'glass', 'blur-studio', 'slitscan', 'pulsesync'] },
+    { name: 'Print and paper', ids: ['halftone', 'sketch', 'brushwork', 'contour', 'dither', 'ascii', 'spreadsheet', 'frontpage', 'pointerfill', 'recolor'] },
+    { name: 'Pixels and glitches', ids: ['glitch', 'pixelsort', 'gridsplit', 'cells', 'blocks', 'blobtrace'] },
+    { name: 'Lenses, time and rhythm', ids: ['lens', 'kaleidoscope', 'droste', 'glass', 'relief', 'blur-studio', 'slitscan', 'timestack', 'pulsesync'] },
   ],
 
   // Display names for every tool, available even on pages that only load
   // ONE effect module (each tool page). The editor's tool switcher reads
   // this so it can list every tool without loading all the modules.
   NAMES: {
-    halftone: 'Halftone', sketch: 'Sketch', contour: 'Contour', dither: 'Dither',
-    ascii: 'ASCII', pointerfill: 'PointerFill', recolor: 'ReColor',
-    glitch: 'Glitch', pixelsort: 'Pixel Sort', blocks: 'Blocks', blobtrace: 'BlobTrace',
-    kaleidoscope: 'Kaleidoscope', droste: 'Droste', glass: 'Glass', 'blur-studio': 'Blur Studio',
-    slitscan: 'Slit-Scan', pulsesync: 'PulseSync',
+    'halftone': 'Halftone',
+    'sketch': 'Sketch',
+    'brushwork': 'Brushwork',
+    'contour': 'Contour',
+    'dither': 'Dither',
+    'ascii': 'ASCII',
+    'spreadsheet': 'Spreadsheet',
+    'frontpage': 'Front Page',
+    'pointerfill': 'PointerFill',
+    'recolor': 'ReColor',
+    'glitch': 'Glitch',
+    'pixelsort': 'Pixel Sort',
+    'gridsplit': 'Grid Split',
+    'cells': 'Cells',
+    'blocks': 'Blocks',
+    'blobtrace': 'BlobTrace',
+    'lens': 'Lens',
+    'kaleidoscope': 'Kaleidoscope',
+    'droste': 'Droste',
+    'glass': 'Glass',
+    'relief': 'Relief',
+    'blur-studio': 'Blur Studio',
+    'slitscan': 'Slit-Scan',
+    'timestack': 'Time Stack',
+    'pulsesync': 'PulseSync',
   },
 
   /**
@@ -41,7 +61,7 @@ PF.Effects = {
    *   name: string,
    *   tagline: string,
    *   accepts: ('image'|'video')[],
-   *   params: Array<{key:string, label:string, type:'range'|'select'|'toggle'|'color', min?:number, max?:number, step?:number, default:*, options?:string[]}>,
+   *   params: Array<{key:string, label:string, type:'range'|'select'|'toggle'|'color'|'text', min?:number, max?:number, step?:number, default:*, options?:string[]}>,
    *   presets?: Record<string, Record<string, *>>,
    *   animated?: boolean | ((params: object) => boolean),  // keep redrawing stills while true
    *   wantsAudio?: boolean,                                  // engine feeds info.audio from the video's sound

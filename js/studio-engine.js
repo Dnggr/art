@@ -14,7 +14,8 @@
  *   - before/after split view with a draggable divider, hold B to peek
  *   - undo / redo of every settings change, randomize
  *   - settings remembered per tool (localStorage) and shareable as a link
- *   - export PNG / JPG / WebP, copy to clipboard, video WebM + frame grab
+ *   - export PNG / JPG / WebP, copy to clipboard, video MP4/WebM + frame grab
+ *   - a soundtrack for beat-reactive effects (wantsAudio)
  *   - tool switcher that carries your image to the next tool
  *   - keyboard shortcuts (press ? for the list)
  *
@@ -47,10 +48,19 @@ PF.Studio = (function () {
   ];
 
   // --- Feature detection ----------------------------------------------------------------
+  // MP4 first where the browser can record it (recent Chrome/Edge/Safari),
+  // since it plays everywhere; WebM otherwise.
   function pickSupportedMimeType() {
-    const candidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const candidates = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/mp4',
+      'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm',
+    ];
     if (!window.MediaRecorder) return null;
     return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+  }
+  function videoExt() {
+    const m = pickSupportedMimeType() || '';
+    return m.startsWith('video/mp4') ? 'mp4' : 'webm';
   }
   const canCopyImage = !!(navigator.clipboard && window.ClipboardItem);
 
@@ -73,6 +83,7 @@ PF.Studio = (function () {
     if (param.type === 'toggle') return raw === true || raw === 'true' || raw === '1' || raw === 1;
     if (param.type === 'select') return param.options.includes(raw) ? raw : undefined;
     if (param.type === 'color') return /^#[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : undefined;
+    if (param.type === 'text') return String(raw).slice(0, param.maxLength || 120);
     return undefined;
   }
 
@@ -299,7 +310,9 @@ PF.Studio = (function () {
 
     function analyseAudio() {
       const a = info.audio;
-      if (!state.analyser || state.mediaType !== 'video' || refs.video.paused || refs.video.muted) { a.active = false; return; }
+      const videoPlaying = state.mediaType === 'video' && !refs.video.paused && !refs.video.muted;
+      const musicPlaying = state.music && !state.music.paused;
+      if (!state.analyser || (!videoPlaying && !musicPlaying)) { a.active = false; return; }
       if (!freqData) freqData = new Uint8Array(state.analyser.frequencyBinCount);
       state.analyser.getByteFrequencyData(freqData);
       // Bin width = sampleRate / fftSize (about 47 Hz at 48 kHz / 1024).
@@ -458,6 +471,16 @@ PF.Studio = (function () {
           refs.controlEls[param.key] = { input: select };
         }
 
+      } else if (param.type === 'text') {
+        const input = document.createElement('input');
+        input.type = 'text'; input.id = id;
+        input.maxLength = param.maxLength || 120;
+        input.placeholder = param.placeholder || '';
+        input.addEventListener('input', () => setParam(param.key, input.value));
+        input.addEventListener('change', commit);
+        field.append(label, input);
+        refs.controlEls[param.key] = { input };
+
       } else if (param.type === 'color') {
         const input = document.createElement('input'); input.type = 'color'; input.id = id;
         input.addEventListener('input', () => setParam(param.key, input.value));
@@ -497,6 +520,80 @@ PF.Studio = (function () {
       });
     }
 
+    // --- Soundtrack (effects with wantsAudio) -------------------------------------------------
+    // Lets a song drive beat-reactive effects on stills, or replace/mix
+    // with a video's own sound. The song loops, plays alongside the video,
+    // and is recorded into every export through the shared gain node.
+    const musicUI = {};
+    function setMusicIcon(playing) {
+      if (!musicUI.play) return;
+      musicUI.play.innerHTML = ic(playing ? 'pause' : 'play');
+      musicUI.play.setAttribute('aria-label', playing ? 'Pause the song' : 'Play the song');
+    }
+    function buildMusicSection() {
+      const section = document.createElement('section');
+      section.className = 'rail-section music';
+      const h = document.createElement('h2'); h.textContent = 'Soundtrack';
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = 'audio/*'; input.className = 'visually-hidden'; input.tabIndex = -1;
+      const add = document.createElement('button');
+      add.type = 'button'; add.className = 'btn'; add.innerHTML = ic('upload') + '<span>Add a song</span>';
+      const row = document.createElement('div'); row.className = 'music-row'; row.hidden = true;
+      const play = document.createElement('button');
+      play.type = 'button'; play.className = 'btn btn-icon'; play.innerHTML = ic('play'); play.setAttribute('aria-label', 'Play the song');
+      const name = document.createElement('span'); name.className = 'music-name';
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'btn btn-ghost'; remove.textContent = 'Remove';
+      row.append(play, name, remove);
+      const hint = document.createElement('p'); hint.className = 'music-hint';
+      hint.textContent = 'MP3, WAV, OGG or M4A. It stays on this device.';
+      section.append(h, add, input, row, hint);
+      musicUI.play = play;
+
+      add.addEventListener('click', () => input.click());
+      input.addEventListener('change', async () => {
+        const f = input.files && input.files[0];
+        if (!f) return;
+        if (!state.music) {
+          state.music = new Audio();
+          state.music.loop = true;
+          state.music.addEventListener('pause', () => setMusicIcon(false));
+          state.music.addEventListener('play', () => setMusicIcon(true));
+        }
+        if (state.music.src.startsWith('blob:')) URL.revokeObjectURL(state.music.src);
+        state.music.src = URL.createObjectURL(f);
+        name.textContent = f.name;
+        row.hidden = false;
+        add.querySelector('span').textContent = 'Change song';
+        ensureMusicNode();
+        if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
+        await state.music.play().catch(() => {
+          PF.sketch.toast('Your browser couldn\u2019t play that file. Try an MP3 or WAV.', { warn: true });
+        });
+      });
+      play.addEventListener('click', async () => {
+        if (!state.music) return;
+        ensureMusicNode();
+        if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
+        if (state.music.paused) await state.music.play().catch(() => {}); else state.music.pause();
+      });
+      remove.addEventListener('click', () => {
+        if (!state.music) return;
+        state.music.pause();
+        URL.revokeObjectURL(state.music.src);
+        state.music.removeAttribute('src');
+        state.music.load();
+        state.music = null;
+        // The element's audio node can't be reused for a new element, so
+        // forget it; a new song gets a fresh node.
+        if (state.musicNode) { state.musicNode.disconnect(); state.musicNode = null; }
+        row.hidden = true;
+        add.querySelector('span').textContent = 'Add a song';
+        input.value = '';
+      });
+      return section;
+    }
+
     function buildRail() {
       refs.rail.innerHTML = '';
       refs.controlEls = {};
@@ -508,6 +605,7 @@ PF.Studio = (function () {
         note.textContent = mod.note;
         refs.rail.appendChild(note);
       }
+      if (mod.wantsAudio) refs.rail.appendChild(buildMusicSection());
 
       if (mod.presets) {
         const section = document.createElement('section'); section.className = 'rail-section';
@@ -722,12 +820,15 @@ PF.Studio = (function () {
     // output, the element goes silent unless that node is routed back to
     // the speakers. SOLUTION: source -> gain -> destination for monitoring,
     // and the same gain node fans out to a MediaStreamDestination at export.
-    function ensureAudioGraph() {
+    //
+    // Both the video and an optional song feed the SAME gain node, so the
+    // analyser hears the mix and every export records it.
+    // createMediaElementSource() may only be called once per element,
+    // hence the "node exists yet?" guards.
+    function ensureAudioCore() {
       if (state.audioCtx) return;
       state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const sourceNode = state.audioCtx.createMediaElementSource(refs.video);
       state.gainNode = state.audioCtx.createGain();
-      sourceNode.connect(state.gainNode);
       state.gainNode.connect(state.audioCtx.destination);
       if (mod.wantsAudio) {
         state.analyser = state.audioCtx.createAnalyser();
@@ -736,12 +837,26 @@ PF.Studio = (function () {
         state.gainNode.connect(state.analyser);
       }
     }
+    function ensureAudioGraph() {
+      ensureAudioCore();
+      if (!state.videoNode) {
+        state.videoNode = state.audioCtx.createMediaElementSource(refs.video);
+        state.videoNode.connect(state.gainNode);
+      }
+    }
+    function ensureMusicNode() {
+      ensureAudioCore();
+      if (!state.musicNode && state.music) {
+        state.musicNode = state.audioCtx.createMediaElementSource(state.music);
+        state.musicNode.connect(state.gainNode);
+      }
+    }
 
     // --- Export ----------------------------------------------------------------------------------
     function fileBase() { return 'pixelforge-' + mod.id; }
 
     function updateExportLabel() {
-      if (state.mediaType === 'video') refs.exportLabel.textContent = 'Export WebM';
+      if (state.mediaType === 'video') refs.exportLabel.textContent = 'Export ' + videoExt().toUpperCase();
       else refs.exportLabel.textContent = 'Export ' + FORMATS[state.format].label;
     }
 
@@ -819,8 +934,8 @@ PF.Studio = (function () {
 
       await stopped;
       state.gainNode.disconnect(destNode);
-      PF.download.blob(new Blob(chunks, { type: mimeType }), `${fileBase()}.webm`);
-      PF.sketch.toast('Saved ' + fileBase() + '.webm');
+      PF.download.blob(new Blob(chunks, { type: mimeType }), `${fileBase()}.${videoExt()}`);
+      PF.sketch.toast('Saved ' + fileBase() + '.' + videoExt());
 
       state.exporting = false;
       refs.btnExport.disabled = false;
@@ -834,13 +949,25 @@ PF.Studio = (function () {
      * continuous loop is already redrawing the canvas, so this only has to
      * capture its stream for a fixed time.
      */
-    async function recordClip(seconds) {
+    async function recordClip(seconds, withMusic) {
       if (!state.exportFeatureSupported || state.exporting) return;
       state.exporting = true;
       refs.btnExport.disabled = true;
       refs.btnExportMenu.disabled = true;
       const mimeType = pickSupportedMimeType();
-      const recorder = new MediaRecorder(refs.canvas.captureStream(30), { mimeType });
+      const tracks = [...refs.canvas.captureStream(30).getVideoTracks()];
+      let destNode = null;
+      if (withMusic && state.music) {
+        ensureMusicNode();
+        if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
+        destNode = state.audioCtx.createMediaStreamDestination();
+        state.gainNode.connect(destNode);
+        tracks.push(...destNode.stream.getAudioTracks());
+        state.music.currentTime = 0;
+        await state.music.play().catch(() => {});
+        setMusicIcon(true);
+      }
+      const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType });
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
@@ -852,7 +979,8 @@ PF.Studio = (function () {
         if (pct >= 100) recorder.stop(); else requestAnimationFrame(progress);
       })();
       await stopped;
-      PF.download.blob(new Blob(chunks, { type: mimeType }), `${fileBase()}-loop.webm`);
+      if (destNode) state.gainNode.disconnect(destNode);
+      PF.download.blob(new Blob(chunks, { type: mimeType }), `${fileBase()}-clip.${videoExt()}`);
       PF.sketch.toast(`Saved a ${seconds}-second clip.`);
       state.exporting = false;
       refs.btnExport.disabled = false;
@@ -885,7 +1013,7 @@ PF.Studio = (function () {
         if (canCopyImage) item(ic('copy') + '<span>Copy this frame</span>', () => { closeExportMenu(); copyImage(); });
         if (!state.exportFeatureSupported) {
           const note = document.createElement('p'); note.className = 'menu-note';
-          note.textContent = 'This browser can’t record video, so WebM export is off. Frames still work.';
+          note.textContent = 'This browser can’t record video, so video export is off. Frames still work.';
           m.appendChild(note);
         }
       } else {
@@ -901,7 +1029,12 @@ PF.Studio = (function () {
         const hr = document.createElement('hr'); m.appendChild(hr);
         if (canCopyImage) item(ic('copy') + '<span>Copy to clipboard</span>', () => { closeExportMenu(); copyImage(); });
         if (isAnimated() && state.exportFeatureSupported) {
-          item(ic('camera') + '<span>Record 6 seconds as WebM</span>', () => { closeExportMenu(); recordClip(6); });
+          const ext = videoExt().toUpperCase();
+          if (state.music && isFinite(state.music.duration)) {
+            const secs = Math.max(1, Math.min(60, Math.round(state.music.duration)));
+            item(ic('camera') + `<span>Record ${secs} s with the song as ${ext}</span>`, () => { closeExportMenu(); recordClip(secs, true); });
+          }
+          item(ic('camera') + `<span>Record 6 seconds as ${ext}</span>`, () => { closeExportMenu(); recordClip(6, false); });
         }
       }
     }
@@ -1130,8 +1263,10 @@ PF.Studio = (function () {
         if (refs.video.currentTime < state.trimStart || refs.video.currentTime >= state.trimEnd) refs.video.currentTime = state.trimStart;
         await refs.video.play().catch(() => {});
         setPlayIcon(true);
+        if (state.music) { ensureMusicNode(); state.music.play().catch(() => {}); setMusicIcon(true); }
       } else {
         refs.video.pause();
+        if (state.music) { state.music.pause(); setMusicIcon(false); }
       }
     }
 
@@ -1187,6 +1322,7 @@ PF.Studio = (function () {
     // --- The one continuous loop that drives video preview + export --------------------------------------
     function tick(now) {
       if (state.mediaType === 'image' && isAnimated()) {
+        analyseAudio(); // a song can drive beat-reactive effects on stills
         renderOnce(now); // the original is a still, so the split overlay needs no redraw
       } else if (state.mediaType === 'video') {
         analyseAudio();

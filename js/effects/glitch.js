@@ -1,8 +1,7 @@
 /**
  * effects/glitch.js
- * Combines what artkit.cc splits across two tools (Super-G's channel-shift
- * glitch aesthetic and Scanline's CRT/VHS/block-corruption look) into one
- * module with four layered, independently-toggleable effects, selected via
+ * Digital channel-shift glitching and a CRT/VHS/block-corruption look in
+ * one module: four layered, independently-toggleable effects, selected via
  * presets or individual sliders. See the copy-move block corruption note
  * below for the one genuinely tricky part.
  */

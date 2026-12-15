@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   index.html: PixelForge landing page.
-  17 free, browser-only effect generators for photos and video. No sign-up,
+  25 free, browser-only effect generators for photos and video. No sign-up,
   no upload to a server: everything runs on-device via the Canvas API.
   Every thumbnail on this page, and the hero demo, is the REAL effect module
   rendered live on a procedural doodle (see js/home.js). See README.md.
@@ -11,7 +11,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PixelForge: a sketchbook of effects for photo &amp; video</title>
-  <meta name="description" content="Seventeen free, no-signup effect tools for photos and video: halftone, pencil sketch, pixel sort, kaleidoscope, slit-scan, beat-synced pulses and more. Runs entirely in your browser." />
+  <meta name="description" content="Twenty-five free, no-signup effect tools for photos and video: halftone, pencil sketch, pixel sort, kaleidoscope, slit-scan, beat-synced pulses and more. Runs entirely in your browser." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,7 +42,7 @@
         <h1>A sketchbook of effects for your photos and videos.</h1>
         <p class="lede">
           Drop in a picture or a clip, pick an effect, and play with it live:
-          pencil sketches, halftone print, pixel sorting, kaleidoscopes, time-smearing slit-scans, beat-synced pulses and more.
+          pencil sketches, oil paint, halftone print, pixel sorting, fisheye and thermal lenses, newspaper front pages, time-smearing slit-scans, beat-synced pulses and more.
           Everything happens in your browser, so your files never leave your device.
         </p>
         <div class="hero-actions">
@@ -74,13 +74,13 @@
     <section class="tools container" id="tools">
       <div class="tools-head">
         <h2>Pick a tool</h2>
-        <p>Seventeen tools. Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
+        <p>Twenty-five tools. Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
       </div>
 
       <div class="tool-group">
         <div class="group-head">
           <h3>Print and paper</h3>
-          <p>Turn photos into things that look printed, drawn or typed.</p>
+          <p>Turn photos into things that look printed, painted, drawn or typed.</p>
         </div>
         <div class="tool-grid">
           <a href="tools/halftone/index.html" class="tool-card card" data-effect="halftone">
@@ -92,6 +92,11 @@
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>Sketch</h4>
             <p>A pencil drawing of your picture: outlines, hatched shadows and paper grain.</p>
+          </a>
+          <a href="tools/brushwork/index.html" class="tool-card card" data-effect="brushwork">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Brushwork</h4>
+            <p>Repainted in brush strokes that follow the shapes: oil, watercolor or marker.</p>
           </a>
           <a href="tools/contour/index.html" class="tool-card card" data-effect="contour">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
@@ -108,6 +113,16 @@
             <h4>ASCII</h4>
             <p>Live text art from images and video, in one ink or the source’s own colors.</p>
           </a>
+          <a href="tools/spreadsheet/index.html" class="tool-card card" data-effect="spreadsheet">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Spreadsheet</h4>
+            <p>Your picture painted into spreadsheet cells, headers and gridlines included.</p>
+          </a>
+          <a href="tools/frontpage/index.html" class="tool-card card" data-effect="frontpage">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Front Page</h4>
+            <p>Your picture on a newspaper front page, in nine languages, with match cuts.</p>
+          </a>
           <a href="tools/pointerfill/index.html" class="tool-card card" data-effect="pointerfill">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>PointerFill</h4>
@@ -123,7 +138,7 @@
       <div class="tool-group">
         <div class="group-head">
           <h3>Pixels and glitches</h3>
-          <p>Break, sort and rebuild the pixels themselves.</p>
+          <p>Break, sort, split and rebuild the pixels themselves.</p>
         </div>
         <div class="tool-grid">
           <a href="tools/glitch/index.html" class="tool-card card" data-effect="glitch">
@@ -135,6 +150,16 @@
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>Pixel Sort</h4>
             <p>Melts bright areas into long, sorted streaks of color.</p>
+          </a>
+          <a href="tools/gridsplit/index.html" class="tool-card card" data-effect="gridsplit">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Grid Split</h4>
+            <p>Cut the picture into panels and give each its own treatment.</p>
+          </a>
+          <a href="tools/cells/index.html" class="tool-card card" data-effect="cells">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Cells</h4>
+            <p>Rebuilt from irregular colored cells, like a mosaic or stained glass.</p>
           </a>
           <a href="tools/blocks/index.html" class="tool-card card" data-effect="blocks">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
@@ -151,9 +176,14 @@
       <div class="tool-group">
         <div class="group-head">
           <h3>Lenses, time and rhythm</h3>
-          <p>Bend space, stretch time, and move to the music.</p>
+          <p>Bend light, stretch time, and move to the music.</p>
         </div>
         <div class="tool-grid">
+          <a href="tools/lens/index.html" class="tool-card card" data-effect="lens">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Lens</h4>
+            <p>Fisheye lenses, night vision and thermal camera looks.</p>
+          </a>
           <a href="tools/kaleidoscope/index.html" class="tool-card card" data-effect="kaleidoscope">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>Kaleidoscope</h4>
@@ -169,20 +199,30 @@
             <h4>Glass</h4>
             <p>See the picture through a pane of rippled, textured glass.</p>
           </a>
+          <a href="tools/relief/index.html" class="tool-card card" data-effect="relief">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Relief</h4>
+            <p>Sculpted into stone, plaster, chrome or gold, under a light you can move.</p>
+          </a>
           <a href="tools/blur-studio/index.html" class="tool-card card" data-effect="blur-studio">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>Blur Studio</h4>
-            <p>Linear, radial zoom and wavy blurs.</p>
+            <p>Linear, radial zoom, spin and wavy blurs.</p>
           </a>
           <a href="tools/slitscan/index.html" class="tool-card card" data-effect="slitscan">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>Slit-Scan</h4>
             <p>Every strip shows a different moment, so motion stretches through time.</p>
           </a>
+          <a href="tools/timestack/index.html" class="tool-card card" data-effect="timestack">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Time Stack</h4>
+            <p>A clip turned into a block of time: now in front, the past stacked behind.</p>
+          </a>
           <a href="tools/pulsesync/index.html" class="tool-card card" data-effect="pulsesync">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>PulseSync</h4>
-            <p>Zoom punches, flashes and color splits that hit on the beat of a video’s soundtrack.</p>
+            <p>Zoom punches, flashes and color splits on the beat of a video or a song.</p>
           </a>
         </div>
       </div>
@@ -206,23 +246,32 @@
   <script src="js/utils/canvas-utils.js"></script>
   <script src="js/utils/noise.js"></script>
   <script src="js/utils/sketch.js"></script>
+  <script src="js/utils/fx.js"></script>
   <script src="js/effects/registry.js"></script>
   <script src="js/effects/halftone.js"></script>
   <script src="js/effects/sketch.js"></script>
+  <script src="js/effects/brushwork.js"></script>
   <script src="js/effects/contour.js"></script>
   <script src="js/effects/dither.js"></script>
   <script src="js/effects/ascii.js"></script>
+  <script src="js/effects/spreadsheet.js"></script>
+  <script src="js/effects/frontpage.js"></script>
   <script src="js/effects/pointerfill.js"></script>
   <script src="js/effects/recolor.js"></script>
   <script src="js/effects/glitch.js"></script>
   <script src="js/effects/pixelsort.js"></script>
+  <script src="js/effects/gridsplit.js"></script>
+  <script src="js/effects/cells.js"></script>
   <script src="js/effects/blocks.js"></script>
   <script src="js/effects/blobtrace.js"></script>
+  <script src="js/effects/lens.js"></script>
   <script src="js/effects/kaleidoscope.js"></script>
   <script src="js/effects/droste.js"></script>
   <script src="js/effects/glass.js"></script>
+  <script src="js/effects/relief.js"></script>
   <script src="js/effects/blur-studio.js"></script>
   <script src="js/effects/slitscan.js"></script>
+  <script src="js/effects/timestack.js"></script>
   <script src="js/effects/pulsesync.js"></script>
   <script src="js/home.js"></script>
 </body>

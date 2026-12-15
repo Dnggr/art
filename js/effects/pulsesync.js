@@ -8,7 +8,9 @@
  *     audio analysis every frame (info.audio: bass / mid / treble / level,
  *     each 0..1, from a Web Audio AnalyserNode). This module runs its own
  *     beat detector on the bass band.
- *   - Still images, or a video that's paused / silent: a metronome at the
+ *   - A song added in the Soundtrack section (works on stills too):
+ *     same live analysis, so a photo can pulse to music.
+ *   - Nothing playing: a metronome at the
  *     chosen BPM stands in for the music, so the effect still previews,
  *     and can be recorded as a looping clip.
  *
@@ -112,7 +114,7 @@
     accepts: ['image', 'video'],
     animated: true,
     wantsAudio: true,
-    note: 'Open a video with sound and press play: pulses follow its beat. Still images pulse to the tempo setting instead, and can be saved as a clip from the export menu.',
+    note: 'Pulses follow the beat of whatever is playing: your video\u2019s own sound, or a song you add below. With nothing playing, they follow the tempo setting. Save a clip from the export menu.',
     params: [
       { key: 'zoom', label: 'Zoom punch', type: 'range', min: 0, max: 40, step: 1, default: 12 },
       { key: 'rgbSplit', label: 'Color split', type: 'range', min: 0, max: 100, step: 1, default: 40 },
