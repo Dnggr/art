@@ -11,7 +11,7 @@
  *      scrolls into view.
  */
 (function () {
-  const DEMO_EFFECTS = ['sketch', 'brushwork', 'halftone', 'pixelsort', 'lens', 'frontpage', 'cells', 'pulsesync'];
+  const DEMO_EFFECTS = ['halftone', 'sketch', 'recolor', 'blocks', 'cells', 'glitch', 'gridsplit', 'kaleidoscope'];
   const INFO = { isStatic: true, audio: { active: false, level: 0, bass: 0, mid: 0, treble: 0 } };
   const isAnimated = (mod, p) => (typeof mod.animated === 'function' ? !!mod.animated(p) : !!mod.animated);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
