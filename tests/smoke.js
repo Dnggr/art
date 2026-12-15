@@ -102,6 +102,34 @@
     assert(bad.length === 0, 'blank or threw: ' + bad.join(', '));
   });
 
+  // --- Surprise me ----------------------------------------------------------------------
+  function openFrame(url, waitMs) {
+    return new Promise((resolve) => {
+      const f = document.createElement('iframe');
+      f.style.cssText = 'width:1200px;height:800px;position:absolute;left:-9999px';
+      f.src = url;
+      f.onload = () => setTimeout(() => resolve(f), waitMs);
+      document.body.appendChild(f);
+    });
+  }
+
+  test('surprise opens sample and clears hash', async () => {
+    const f = await openFrame('../tools/halftone/index.html#surprise', 2500);
+    const w = f.contentWindow;
+    assert(w.location.hash === '', 'hash still ' + w.location.hash);
+    assert(/Sample doodle/.test(w.document.body.textContent), 'sample doodle not loaded');
+    f.remove();
+  });
+
+  test('home Surprise me opens a tool', async () => {
+    const f = await openFrame('../index.html', 800);
+    const btn = f.contentDocument.querySelector('[data-surprise]');
+    assert(btn, 'no Surprise me button');
+    await new Promise((resolve) => { f.onload = () => setTimeout(resolve, 1500); btn.click(); });
+    assert(/\/tools\/[a-z-]+\/index\.html$/.test(f.contentWindow.location.pathname), 'landed on ' + f.contentWindow.location.pathname);
+    f.remove();
+  });
+
   // Per-tool checks for the new tools (added as each tool lands).
   function toolTests(id) {
     test(id + ' renders defaults', () => {

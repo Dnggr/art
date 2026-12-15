@@ -36,6 +36,14 @@
     return doodles[key];
   }
 
+  // "Surprise me": a random tool, opened with a fresh roll on the sample.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-surprise]');
+    if (!b) return;
+    const ids = PF.Effects.ORDER;
+    location.href = 'tools/' + ids[Math.floor(Math.random() * ids.length)] + '/index.html#surprise';
+  });
+
   function start() {
     // --- Hero demo -------------------------------------------------------------------
     const hero = document.getElementById('hero-canvas');

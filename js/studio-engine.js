@@ -311,8 +311,16 @@ PF.Studio = (function () {
       split: false, splitPos: 50, peek: false,
     };
 
+    // "Surprise me" from the home page: a fresh roll on the sample doodle.
+    // Any real share params in the hash take precedence and skip the roll.
+    const surprise = location.hash === '#surprise';
+    if (surprise) {
+      Object.assign(state.params, PF.rollParams(mod, defaults));
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+
     // A share link overrides remembered settings, once.
-    const fromHash = readHashParams(mod);
+    const fromHash = surprise ? null : readHashParams(mod);
     if (fromHash) {
       Object.assign(state.params, fromHash);
       history.replaceState(null, '', location.pathname + location.search);
@@ -1487,6 +1495,7 @@ PF.Studio = (function () {
 
     PF.dom.wireFileDrop(refs.dropzone, refs.fileInput, handleFile);
     refs.btnSample.addEventListener('click', loadSample);
+    if (surprise) loadSample();
     refs.btnOpen.addEventListener('click', () => refs.fileInput.click());
 
     // Drop a new file anywhere on the stage, even once something is loaded.
