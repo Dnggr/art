@@ -2,9 +2,10 @@
 
 **Turn your photos and videos into niche art.**
 
-Twenty-six free, browser-based tools, each one a specific niche art form:
+Thirty free, browser-based tools, each one a specific niche art form:
 risograph zines, ballpoint notebook doodles, sumi-e ink wash, cyanotype sun
-prints, cross-stitch, stained glass, struck coins, VHS tape, CCTV footage,
+prints, linocuts, embroidered patches, patent drawings, mosaic floors,
+cross-stitch, stained glass, struck coins, VHS tape, CCTV footage,
 darkroom contact sheets, toy-camera film, acid posters, trail maps and more.
 Each tool's default output is already the finished look; presets switch
 between related looks in the same family. Drop in an image or a clip, tweak
@@ -38,6 +39,9 @@ editor. Every tool does one visual thing well.
 | **Callouts** | Numbered markers on the parts of your picture. The default look is a cyberpunk HUD: the picture is graded through a dark-to-neon ramp (driven by the three color pickers) with a red/blue channel split, scanlines and a vignette; glowing lines run to clipped number tags (01 02 03), points get targeting brackets that pulse on video, and tags flicker now and then. Tap the picture to place up to 12 points (tap again to remove), or let it pick the most detailed spots and follow them on video. Presets: neon hud, acid signal (animated), blackout, plus the printed looks: museum plate, blueprint, hand notes and reel intro. Names are optional (beside the numbers or in a key). |
 | **Cursor Art** | The picture rebuilt from tiny 1-bit mouse pointers that size by tone and turn to follow edges, inside a retro desktop window (title bar, menus, status bar with the pointer count) on a teal desktop. Also hourglass *loading*, green block *terminal cursor*, and the old plain field. Shade or hard mask (Otsu) fill. |
 | **Cyanotype** | Antique photo processes: Prussian-blue sun print in a brushed patch of emulsion with streaky edges, cold-press paper texture and age stains; van dyke brown; albumen sepia in an oval card mount. *Toned duotone* keeps the old two-color gradient map with optional hue drift. |
+| **Linocut** | Carved relief print: deep shadows stay solid ink, highlights are cut to bare paper, and mid-tones become gouge lines whose width follows the tone and whose direction follows the shapes. Mottled ink, paper fibre, and a pencil edition number, title and signature under the image. Also *two-color* (an off-register key block), *woodcut* (cuts along a wavy grain) and *gold on navy*. |
+| **Embroidery Patch** | Sewn patch: the picture reduced to a few thread colors, each region filled with satin stitches at that thread's own angle, with gap shadows, sheen and dark outline stitching where colors meet. Round, shield or square with a merrowed border on twill, denim, linen or felt; also a *hoop sampler* in a wooden hoop and fuzzy *varsity chenille*. |
+| **Patent Drawing** | An old patent figure: ink outlines and stippled shading on an aged, ruled sheet with a title, date, "FIG. 1", an inventor line and numbered reference leader lines (10, 12, 14...) pointing at the busiest parts. Also *blueprint*, a crisp *technical manual* page and a sepia *da Vinci notebook* with mirror-written notes. |
 
 **Pixels and glitches**
 
@@ -49,6 +53,7 @@ editor. Every tool does one visual thing well.
 | **Stained Glass** | Leaded stained glass: Voronoi pieces snapped to jewel colors, with glowing centres, dark rims, streaks and seed bubbles, rounded lead came, and painted detail so faces come back. Gothic arch window on a brick wall, rose window, or a glass lamp shade; *mosaic tiles* keeps the old look. *Detail* makes pieces smaller where the picture is busy. |
 | **Cross-Stitch** | Cross-stitch on aida cloth: the picture reduced to a set number of floss colors (median cut + k-means, stable on video), each cell a shaded X of thread with sheen, optional oval wooden hoop. Also fuse beads on a pegboard and toy bricks with studs. |
 | **BlobTrace** | Finds high-contrast points and turns them into a sci-fi tracker (ID-tagged boxes, confidence bars, network lines, HUD readout), a constellation map, an evidence board with red string and pins, or plain minimal lines. IDs stay with points on video. |
+| **Mosaic Floor** | Roman floor mosaic: irregular hand-cut tesserae turned to follow the shapes (andamento), colored from a box of stone, set in grout, framed by a braided border band. Also *byzantine gold* smalti, clean *subway tile* bricks and a *pebble beach* floor. |
 
 **Lenses, time and rhythm**
 
@@ -64,7 +69,7 @@ editor. Every tool does one visual thing well.
 | **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
 | **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack or a song you add |
 
-All 26 accept **images and video**. Video re-renders every frame live and
+All 30 accept **images and video**. Video re-renders every frame live and
 exports with its audio, as **MP4** where the browser can record it (current
 Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
 Slit-Scan, Time Stack, Front Page cuts, Callouts draw-in, the Terminal cursor,
@@ -98,7 +103,8 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Before / after** | **Compare** (<kbd>S</kbd>) splits the canvas with a draggable divider. Hold <kbd>B</kbd> to peek at the original. Works on video while it plays. |
 | **Zoom and pan** | Scroll or pinch to zoom around the cursor, drag to pan, <kbd>F</kbd> to fit, <kbd>1</kbd> for actual pixels. Pixel-exact rendering kicks in at 200% and above. |
 | **Undo / redo** | Every settings change is one undoable step (<kbd>Ctrl/⌘ Z</kbd>, <kbd>Ctrl/⌘ Shift Z</kbd>). A slider drag counts as one step, not hundreds. |
-| **Randomize** | <kbd>R</kbd> rolls new settings. Values lean toward the defaults and colors come in readable ink/paper pairs, so a roll rarely looks broken. |
+| **Randomize** | <kbd>R</kbd> rolls new settings. Most rolls land on one of the tool's presets (a whole different style in the family) and then nudge the sliders around it, so every roll looks finished; tools without presets get readable ink/paper color pairs. |
+| **Surprise me** | On the home page: opens a random tool with a fresh roll on the sample doodle (`tools/<id>/index.html#surprise`). |
 | **Presets** | One-click starting points. The active preset is highlighted, and stays highlighted until you change a setting. |
 | **Precise values** | Click any slider's number to type an exact value. Double-click a control's label to reset just that control. |
 | **Remembered settings** | Each tool remembers your last settings on this device (`localStorage`) |
@@ -161,7 +167,8 @@ npx serve .
 python3 -m http.server 8000
 ```
 
-To deploy for free, use GitHub Pages, Netlify, Vercel or Cloudflare Pages.
+Live at https://pixelforgeart.vercel.app (Vercel, deployed on every push to `main`).
+To deploy your own copy for free, use GitHub Pages, Netlify, Vercel or Cloudflare Pages.
 It's a static site, so either drag and drop the folder or connect the repo.
 
 ## Architecture: one engine, many effect modules
@@ -186,14 +193,21 @@ pixelforge/
 │   │   ├── history.js            # Generic undo/redo stack
 │   │   ├── sketch.js             # Roughen filter, sticky-note toasts, sample doodle, hand-drawn icons
 │   │   ├── gif.js                # Animated GIF encoder: global median-cut palette + LZW
-│   │   └── fx.js                 # Shared effect helpers: seeded RNG and hash, color ramps, cached pixel reads, frame history, AutoLight, tone stretch
+│   │   ├── fx.js                 # Shared effect helpers: seeded RNG and hash, color ramps, cached pixel reads, frame history, AutoLight, tone stretch
+│   │   ├── roll.js               # PF.rollParams: preset-aware Randomize (pure, tested)
+│   │   └── grid.js               # Grid sampling, Sobel, value noise, median cut (Linocut, Embroidery, Patent, Mosaic)
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
-│   │   └── <effect>.js           # One file per effect (26 total)
+│   │   └── <effect>.js           # One file per effect (30 total)
 │   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
     └── <effect-id>/index.html    # Loads the engine + one effect module, calls mount()
+tests/
+├── smoke.html / smoke.js         # Browser smoke tests: every tool renders, Randomize, Surprise me, home highlights
+├── run.sh                        # Runs the smoke page in headless Chromium (Playwright's cached build)
+├── page-errors.sh                # Loads one page and fails on uncaught JS errors
+└── preview.html / shot.sh        # Render one effect + preset to a PNG for eyeballing
 ```
 
 Every effect module registers itself with a small schema:
@@ -263,6 +277,8 @@ detection.
 2. Create `tools/your-effect/index.html`: copy any existing tool page and change the effect script and the `mount()` id.
 3. In `js/effects/registry.js`, add the id to a group in `GROUPS` and its display name to `NAMES`.
 4. On the home page, add a `.tool-card` with `data-effect="your-effect"` to that group's grid in `index.html`, plus a `<script>` tag for the module. Its thumbnail renders itself.
+
+5. Add the module's `<script>` to `tests/smoke.html`, and run `tests/run.sh`.
 
 A typical slider/select/color/toggle effect needs no changes to `studio-engine.js`.
 

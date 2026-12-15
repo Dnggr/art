@@ -11,7 +11,7 @@
  *      scrolls into view.
  */
 (function () {
-  const DEMO_EFFECTS = ['halftone', 'sketch', 'recolor', 'blocks', 'cells', 'glitch', 'gridsplit', 'kaleidoscope'];
+  const DEMO_EFFECTS = ['halftone', 'linocut', 'embroidery', 'sketch', 'recolor', 'blocks', 'cells', 'mosaic', 'glitch', 'patent', 'kaleidoscope'];
   const INFO = { isStatic: true, audio: { active: false, level: 0, bass: 0, mid: 0, treble: 0 } };
   const isAnimated = (mod, p) => (typeof mod.animated === 'function' ? !!mod.animated(p) : !!mod.animated);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -85,6 +85,68 @@
         chips.appendChild(b);
       });
       select(DEMO_EFFECTS[0]);
+    }
+
+    // --- Best of PixelForge -----------------------------------------------------------------
+    // Four live previews. Beat and camera animate; the other two cycle
+    // through looks every couple of seconds. Only visible cards run, and
+    // reduced motion gets one still frame each.
+    const SHOWS = {
+      beat: { ids: ['pulsesync'], live: true },
+      camera: { ids: ['lens'], live: true },
+      share: { ids: ['cells'], presets: true },
+      forms: { ids: ['linocut', 'embroidery', 'patent', 'mosaic'] },
+    };
+    const shows = Array.from(document.querySelectorAll('.highlight[data-show]')).map((card) => {
+      const cfg = SHOWS[card.dataset.show];
+      const canvas = card.querySelector('canvas');
+      const looks = [];
+      cfg.ids.forEach((id) => {
+        const mod = PF.Effects.get(id);
+        if (!mod) return;
+        if (cfg.presets && mod.presets) Object.keys(mod.presets).forEach((n) => looks.push({ mod, name: n, params: Object.assign(defaultsFor(mod), mod.presets[n]) }));
+        else looks.push({ mod, name: PF.Effects.NAMES[id], params: defaultsFor(mod) });
+      });
+      return { card, cfg, canvas, ctx: canvas.getContext('2d', { willReadFrequently: true }), looks, at: 0, shownAt: -1, visible: false, tag: card.querySelector('.highlight-tag') };
+    }).filter((sh) => sh.looks.length);
+
+    // A steady 120 BPM kick for PulseSync, so it pulses without a soundtrack.
+    const beatInfo = (t) => {
+      const ph = (t % 500) / 500;
+      const kick = Math.exp(-ph * 9);
+      return { isStatic: true, audio: { active: true, level: 0.3 + kick * 0.5, bass: 0.2 + kick * 0.8, mid: 0.3, treble: 0.2 } };
+    };
+    const drawShow = (sh, t) => {
+      const look = sh.looks[sh.at % sh.looks.length];
+      const src = doodle(sh.canvas.width, sh.canvas.height);
+      try {
+        look.mod.apply(sh.ctx, src, sh.canvas.width, sh.canvas.height, look.params, t, sh.cfg.ids[0] === 'pulsesync' ? beatInfo(t) : INFO);
+      } catch (err) { console.error('[PixelForge] highlight "' + look.mod.id + '" failed:', err); }
+      if (sh.tag) sh.tag.textContent = look.name;
+    };
+    shows.forEach((sh) => drawShow(sh, 1200));
+
+    if (!reduceMotion && shows.length) {
+      let last = 0;
+      const tick = (t) => {
+        requestAnimationFrame(tick);
+        if (t - last < 66) return; // ~15 fps is plenty for a preview
+        last = t;
+        shows.forEach((sh) => {
+          if (!sh.visible) return;
+          if (sh.cfg.live) { drawShow(sh, t); return; }
+          const step = Math.floor(t / 2400);
+          if (step !== sh.shownAt) { sh.shownAt = step; sh.at = step; drawShow(sh, t); }
+        });
+      };
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+          const sh = shows.find((x) => x.card === e.target);
+          if (sh) sh.visible = e.isIntersecting;
+        }));
+        shows.forEach((sh) => io.observe(sh.card));
+      } else shows.forEach((sh) => { sh.visible = true; });
+      requestAnimationFrame(tick);
     }
 
     // --- Card thumbnails --------------------------------------------------------------------

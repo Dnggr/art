@@ -130,6 +130,26 @@
     f.remove();
   });
 
+  test('highlight previews draw', async () => {
+    const f = await openFrame('../index.html', 2500);
+    const doc = f.contentDocument;
+    const cards = doc.querySelectorAll('.highlights .highlight');
+    assert(cards.length === 4, 'expected 4 highlight cards, found ' + cards.length);
+    cards.forEach((card, i) => {
+      const c = card.querySelector('canvas');
+      assert(c, 'card ' + i + ' has no canvas');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let varied = false;
+      for (let k = 4; k < d.length && !varied; k += 4 * 97) varied = Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) > 24;
+      assert(varied, 'card ' + i + ' canvas is blank');
+      assert(+f.contentWindow.getComputedStyle(c).opacity > 0.5, 'card ' + i + ' canvas is hidden');
+      assert(card.matches('a[href]') || card.querySelector('a[href]'), 'card ' + i + ' has no link');
+    });
+    assert(doc.querySelector('.highlights [data-surprise]'), 'no Surprise me in the strip');
+    assert(!/Twenty-six/.test(doc.body.textContent), 'still says Twenty-six');
+    f.remove();
+  });
+
   // Per-tool checks for the new tools (added as each tool lands).
   function toolTests(id) {
     test(id + ' renders defaults', () => {

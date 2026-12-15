@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   index.html: PixelForge landing page.
-  26 free, browser-only effect generators for photos and video. No sign-up,
+  30 free, browser-only effect generators for photos and video. No sign-up,
   no upload to a server: everything runs on-device via the Canvas API.
   Every thumbnail on this page, and the hero demo, is the REAL effect module
   rendered live on a procedural doodle (see js/home.js). See README.md.
@@ -11,7 +11,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PixelForge: turn photos &amp; video into niche art</title>
-  <meta name="description" content="Twenty-six free, no-signup tools that turn your photos and videos into niche art: risograph prints, ballpoint doodles, cyanotypes, cross-stitch, stained glass, VHS, CCTV, contact sheets and more. Runs entirely in your browser." />
+  <meta name="description" content="Thirty free, no-signup tools that turn your photos and videos into niche art: risograph prints, ballpoint doodles, cyanotypes, cross-stitch, embroidery patches, linocuts, patent drawings, mosaics, stained glass, VHS, CCTV, contact sheets and more. Runs entirely in your browser." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,7 +42,7 @@
         <h1>Turn your photos and videos into niche art.</h1>
         <p class="lede">
           Drop in a picture or a clip and turn it into a niche art form:
-          risograph zines, ballpoint notebook doodles, cyanotype sun prints, cross-stitch, stained glass, VHS tape, CCTV footage, contact sheets, acid posters, trail maps and more.
+          risograph zines, linocuts, embroidered patches, patent drawings, mosaic floors, cyanotype sun prints, cross-stitch, stained glass, VHS tape, CCTV footage, contact sheets, acid posters, trail maps and more.
           Everything happens in your browser, so your files never leave your device.
         </p>
         <div class="hero-actions">
@@ -73,10 +73,43 @@
       </figure>
     </section>
 
+    <section class="highlights container" aria-labelledby="best-title">
+      <div class="tools-head">
+        <h2 id="best-title">Best of PixelForge</h2>
+        <p>The things people come back for. Every preview here is the real tool, running live.</p>
+      </div>
+      <div class="highlight-grid">
+        <a class="highlight card" href="tools/pulsesync/index.html" data-show="beat">
+          <div class="thumb taped"><canvas width="480" height="300" aria-hidden="true"></canvas></div>
+          <h3>Moves to the beat</h3>
+          <p>Drop in a video or a song: zooms, splits and flashes land on every kick drum. Export as MP4 with the sound.</p>
+        </a>
+        <a class="highlight card" href="tools/lens/index.html" data-show="camera">
+          <div class="thumb taped"><canvas width="480" height="300" aria-hidden="true"></canvas></div>
+          <h3>Point your camera</h3>
+          <p>Use your webcam or phone camera live: CCTV, VHS, Terminal and every other look run in real time.</p>
+        </a>
+        <a class="highlight card" href="tools/cells/index.html" data-show="share">
+          <div class="thumb taped"><canvas width="480" height="300" aria-hidden="true"></canvas></div>
+          <h3>Every look has its own link</h3>
+          <p>Hit Randomize until something clicks, then share a link that opens your exact settings. Undo anything.</p>
+        </a>
+        <a class="highlight card" href="#tools" data-show="forms">
+          <div class="thumb taped"><canvas width="480" height="300" aria-hidden="true"></canvas><span class="highlight-tag" aria-hidden="true"></span></div>
+          <h3>30 art forms, all on your device</h3>
+          <p>New: Linocut, Embroidery Patch, Patent Drawing and Mosaic Floor. Nothing is uploaded, ever.</p>
+        </a>
+      </div>
+      <div class="highlight-cta">
+        <span>Can't pick?</span>
+        <button type="button" class="btn btn-primary" data-surprise>Surprise me</button>
+      </div>
+    </section>
+
     <section class="tools container" id="tools">
       <div class="tools-head">
         <h2>Pick a tool</h2>
-        <p>Twenty-six tools. Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
+        <p>Thirty tools. Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
       </div>
 
       <div class="tool-group">

@@ -163,6 +163,54 @@ a.tool-card:focus-visible {
 .tool-card.is-drawn .thumb canvas { opacity: 1; }
 .thumb.taped::after { width: 72px; height: 20px; top: -11px; transform: translateX(-50%) rotate(4deg); }
 
+/* --- Best of PixelForge ---------------------------------------------------------------- */
+.highlights { padding-bottom: var(--space-8); }
+.highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-6);
+}
+.highlight {
+  --tilt: 0.6deg;
+  display: block;
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  color: var(--graphite);
+  text-decoration: none;
+  transform: rotate(var(--tilt));
+  transition: transform var(--dur-med) var(--ease);
+}
+.highlight:nth-child(2n) { --tilt: -0.7deg; }
+.highlight:hover,
+.highlight:focus-visible {
+  --box-shadow: 6px 6px 0 var(--graphite);
+  transform: rotate(0deg) translate(-2px, -4px);
+  text-decoration: none;
+}
+.highlight h3 { font-size: var(--text-lg); margin: var(--space-4) 0 var(--space-1); }
+.highlight p { font-size: var(--text-md); line-height: 1.35; }
+.highlight .thumb canvas { display: block; opacity: 1; }
+.highlight-tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 1px 8px 2px;
+  background: var(--highlighter);
+  border: 2px solid var(--graphite);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+.highlight-tag:empty { display: none; }
+.highlight-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-7);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+.highlight-cta .btn { font-size: var(--text-lg); padding: 12px 22px 13px; }
+
 /* --- Sticky notes --------------------------------------------------------------------- */
 .notes {
   display: grid;
@@ -198,9 +246,11 @@ a.tool-card:focus-visible {
   .hero { grid-template-columns: 1fr; gap: var(--space-7); padding-top: var(--space-5); }
   .hero h1 { max-width: 16ch; }
   .notes { grid-template-columns: 1fr; }
+  .highlight-grid { grid-template-columns: repeat(2, 1fr); }
   .note:nth-child(2) { transform: rotate(1deg); }
 }
 @media (max-width: 520px) {
+  .highlight-grid { grid-template-columns: 1fr; }
   .margin-note { display: none; }
   .demo-frame { transform: none; }
 }
