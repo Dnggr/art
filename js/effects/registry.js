@@ -48,7 +48,7 @@ PF.Effects = {
     'lens': 'Lens',
     'kaleidoscope': 'Kaleidoscope',
     'droste': 'Droste',
-    'glass': 'Glass',
+    'glass': 'Fluted Glass',
     'relief': 'Relief',
     'blur-studio': 'Blur Studio',
     'slitscan': 'Slit-Scan',
