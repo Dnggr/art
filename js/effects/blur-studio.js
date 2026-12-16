@@ -188,21 +188,60 @@
     return (lutCache[kind] = { R, G, B, sat });
   }
 
-  function filmPass(img, w, h, p, seed) {
+  /*
+   * PROBLEM: blur + vignette alone reads as "a dim, soft photo", not as a
+   * plastic lens. What gives a toy camera away is the glass (well, plastic):
+   * colors split apart toward the corners, and bright things glow.
+   * SOLUTION: in the same pixel pass,
+   *   - fringe: red is read from a little further out from the center and
+   *     blue from a little further in (lateral chromatic aberration), the
+   *     shift growing with the square of the distance from the middle;
+   *   - halation: a tiny, heavily blurred copy of the frame (glow[]) is
+   *     sampled bilinearly, and whatever is brighter than ~60% in it bleeds
+   *     back in as a warm orange-red haze, like light scattering in the film.
+   */
+  function filmPass(img, w, h, p, seed, glow, gw, gh) {
     const d = img.data;
+    const srcD = d.slice();
     const lut = filmLUT(p.colors);
     const sat = lut.sat;
     const vig = p.vignette / 100, grain = p.grain / 100 * 58;
+    const fringe = (p.fringe == null ? 45 : p.fringe) / 100 * 0.032;
+    const halo = (p.glow == null ? 40 : p.glow) / 100;
     const cx = w / 2, cy = h / 2, inv = 1 / (cx * cx + cy * cy);
+    const gsx = (gw - 1) / Math.max(1, w - 1), gsy = (gh - 1) / Math.max(1, h - 1);
     for (let y = 0; y < h; y++) {
-      const dy2 = (y - cy) * (y - cy);
+      const dy = y - cy, dy2 = dy * dy;
+      const gy = y * gsy, gy0 = gy | 0, gty = gy - gy0, gy1 = gy0 + 1 < gh ? gy0 + 1 : gy0;
       for (let x = 0; x < w; x++) {
         const o = (y * w + x) * 4;
-        let r = lut.R[d[o]], g = lut.G[d[o + 1]], b = lut.B[d[o + 2]];
+        const dx = x - cx;
+        const t2 = (dx * dx + dy2) * inv;
+        let r0 = srcD[o], g0 = srcD[o + 1], b0 = srcD[o + 2];
+        if (fringe > 0) {
+          const f = fringe * t2;
+          let rx = Math.round(cx + dx * (1 + f)), ry = Math.round(cy + dy * (1 + f));
+          let bx = Math.round(cx + dx * (1 - f)), by = Math.round(cy + dy * (1 - f));
+          rx = rx < 0 ? 0 : rx >= w ? w - 1 : rx; ry = ry < 0 ? 0 : ry >= h ? h - 1 : ry;
+          bx = bx < 0 ? 0 : bx >= w ? w - 1 : bx; by = by < 0 ? 0 : by >= h ? h - 1 : by;
+          r0 = srcD[(ry * w + rx) * 4];
+          b0 = srcD[(by * w + bx) * 4 + 2];
+        }
+        let r = lut.R[r0], g = lut.G[g0], b = lut.B[b0];
         const l = r * 0.299 + g * 0.587 + b * 0.114;
         r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat;
+        if (halo > 0 && glow) {
+          const gx = x * gsx, gx0 = gx | 0, gtx = gx - gx0, gx1 = gx0 + 1 < gw ? gx0 + 1 : gx0;
+          const a = glow[gy0 * gw + gx0], bb = glow[gy0 * gw + gx1];
+          const c = glow[gy1 * gw + gx0], dd = glow[gy1 * gw + gx1];
+          const top = a + (bb - a) * gtx, bot = c + (dd - c) * gtx;
+          const gl = top + (bot - top) * gty;
+          if (gl > 128) {
+            const k = Math.min(1, (gl - 128) / 127 * halo * 1.4);
+            r += (255 - r) * k * 0.85; g += (200 - g) * k * 0.45; b += (150 - b) * k * 0.2;
+          }
+        }
         // Heavy toy vignette: dark corners, clear middle.
-        const t2 = ((x - cx) * (x - cx) + dy2) * inv;
         let k = 1 - vig * Math.min(0.92, t2 * (0.35 + 0.65 * t2) * 1.5);
         // Grain: stronger in the shadows and mids than in highlights.
         if (grain > 0) {
@@ -212,6 +251,33 @@
         d[o] = r * k; d[o + 1] = g * k; d[o + 2] = b * k;
       }
     }
+  }
+
+  // A tiny, very blurred luminance copy of the frame for the halation glow.
+  const glowCache = {};
+  function glowMap(work, iw, ih) {
+    const gw = Math.max(2, Math.round(iw / 14)), gh = Math.max(2, Math.round(ih / 14));
+    const c = PF.canvas.scratchCanvas(glowCache, gw, gh);
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.clearRect(0, 0, gw, gh);
+    x.drawImage(work, 0, 0, gw, gh);
+    const d = x.getImageData(0, 0, gw, gh).data;
+    const L = new Float32Array(gw * gh);
+    for (let i = 0; i < gw * gh; i++) L[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+    // Two box passes widen the glow beyond one tiny pixel.
+    const T = new Float32Array(L.length);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < gh; y++) for (let xx = 0; xx < gw; xx++) {
+        const l = xx > 0 ? xx - 1 : xx, r = xx < gw - 1 ? xx + 1 : xx;
+        T[y * gw + xx] = (L[y * gw + l] + L[y * gw + xx] * 2 + L[y * gw + r]) / 4;
+      }
+      for (let y = 0; y < gh; y++) for (let xx = 0; xx < gw; xx++) {
+        const u = y > 0 ? y - 1 : y, dn = y < gh - 1 ? y + 1 : y;
+        L[y * gw + xx] = (T[u * gw + xx] + T[y * gw + xx] * 2 + T[dn * gw + xx]) / 4;
+      }
+    }
+    return { glow: L, gw, gh };
   }
 
   // --- Light leak ---------------------------------------------------------------------------
@@ -380,7 +446,8 @@
 
     ctx.drawImage(work, r.x, r.y);
     const img = ctx.getImageData(r.x, r.y, iw, ih);
-    filmPass(img, iw, ih, params, seed);
+    const G = glowMap(work, iw, ih);
+    filmPass(img, iw, ih, params, seed, G.glow, G.gw, G.gh);
     ctx.putImageData(img, r.x, r.y);
     lightLeak(ctx, r.x, r.y, iw, ih, params.leak, params.leakPos, t);
 
@@ -420,6 +487,8 @@
       { key: 'amount', label: 'Blur strength', type: 'range', min: 0, max: 100, step: 1, default: 60 },
       { key: 'colors', label: 'Film colors', type: 'select', options: ['toy film', 'cross process', 'faded', 'natural'], default: 'toy film' },
       { key: 'vignette', label: 'Dark corners', type: 'range', min: 0, max: 100, step: 1, default: 80 },
+      { key: 'fringe', label: 'Color fringing', type: 'range', min: 0, max: 100, step: 1, default: 45 },
+      { key: 'glow', label: 'Halation glow', type: 'range', min: 0, max: 100, step: 1, default: 40 },
       { key: 'leak', label: 'Light leak', type: 'range', min: 0, max: 100, step: 1, default: 35 },
       { key: 'leakPos', label: 'Leak position', type: 'range', min: 1, max: 24, step: 1, default: 3 },
       { key: 'grain', label: 'Film grain', type: 'range', min: 0, max: 100, step: 1, default: 35 },
@@ -428,10 +497,10 @@
       { key: 'animate', label: 'Animate wave', type: 'toggle', default: false },
     ],
     presets: {
-      'toy camera':    { mode: 'toy lens', amount: 60, colors: 'toy film', vignette: 80, leak: 35, leakPos: 3, grain: 35, border: 'square print', waveFreq: 10, animate: false },
-      'light leak':    { mode: 'toy lens', amount: 45, colors: 'faded', vignette: 55, leak: 90, leakPos: 6, grain: 30, border: 'instant', waveFreq: 10, animate: false },
-      'cross process': { mode: 'toy lens', amount: 50, colors: 'cross process', vignette: 75, leak: 15, leakPos: 9, grain: 28, border: 'film rebate', waveFreq: 10, animate: false },
-      'zoom burst':    { mode: 'radial', amount: 50, colors: 'toy film', vignette: 65, leak: 0, leakPos: 3, grain: 22, border: 'none', waveFreq: 10, animate: false },
+      'toy camera':    { mode: 'toy lens', amount: 60, colors: 'toy film', vignette: 80, fringe: 50, glow: 45, leak: 35, leakPos: 3, grain: 35, border: 'square print', waveFreq: 10, animate: false },
+      'light leak':    { mode: 'toy lens', amount: 45, colors: 'faded', vignette: 55, fringe: 30, glow: 60, leak: 90, leakPos: 6, grain: 30, border: 'instant', waveFreq: 10, animate: false },
+      'cross process': { mode: 'toy lens', amount: 50, colors: 'cross process', vignette: 75, fringe: 60, glow: 35, leak: 15, leakPos: 9, grain: 28, border: 'film rebate', waveFreq: 10, animate: false },
+      'zoom burst':    { mode: 'radial', amount: 50, colors: 'toy film', vignette: 65, fringe: 70, glow: 30, leak: 0, leakPos: 3, grain: 22, border: 'none', waveFreq: 10, animate: false },
     },
     apply,
   });

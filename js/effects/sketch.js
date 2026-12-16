@@ -87,17 +87,29 @@
     // Graph paper geometry: a 5 mm-ish grid with every 5th line darker.
     const cell = Math.max(6, Math.round(m / 52));
     const board = sheet === 'chalkboard';
+    // The dust and mottling are broad (cells of 40px and up), so they are
+    // worked out on a 4px grid and interpolated -- 16x fewer noise calls.
+    const G = 4, gw = Math.ceil(w / G) + 2, gh = Math.ceil(h / G) + 2;
+    const field = new Float32Array(gw * gh);
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const x = i * G, y = j * G;
+      field[j * gw + i] = board
+        // Old chalk dust wiped across the board in big soft arcs.
+        ? Math.max(0, vnoise(x + Math.sin(y * 0.004) * 60, y, 160 * s + 40, 21) * 0.6 + vnoise(x, y, 40 * s + 10, 22) * 0.4 - 0.45) * 0.5
+        : (vnoise(x, y, 90 * s + 20, 5) - 0.5) * 7;
+    }
     for (let y = 0; y < h; y++) {
+      const fj = y / G, j0 = fj | 0, ty = fj - j0;
       for (let x = 0; x < w; x++) {
         let r = pr, g = pg, b = pb;
+        const fi = x / G, i0 = fi | 0, tx = fi - i0, o = j0 * gw + i0;
+        const fa = field[o] + (field[o + 1] - field[o]) * tx;
+        const fb = field[o + gw] + (field[o + gw + 1] - field[o + gw]) * tx;
+        const f = fa + (fb - fa) * ty;
         if (board) {
-          // Old chalk dust wiped across the board in big soft arcs.
-          const dust = vnoise(x + Math.sin(y * 0.004) * 60, y, 160 * s + 40, 21) * 0.6 + vnoise(x, y, 40 * s + 10, 22) * 0.4;
-          const k = Math.max(0, dust - 0.45) * 0.5;
-          r += (235 - r) * k; g += (240 - g) * k; b += (232 - b) * k;
+          r += (235 - r) * f; g += (240 - g) * f; b += (232 - b) * f;
         } else {
-          const mott = (vnoise(x, y, 90 * s + 20, 5) - 0.5) * 7;
-          r += mott; g += mott; b += mott * 1.3;
+          r += f; g += f; b += f * 1.3;
         }
         if (sheet === 'ruled notebook') {
           if (y > top) {
@@ -175,7 +187,7 @@
    * rank order as the tone darkens). Per frame, a layer is then one lookup
    * and one compare.
    */
-  const INK_UNIT = 1.5 / 255;
+  const INK_UNIT = 1.5 / 255, INV_UNIT = 255 / 1.5;
   // Ink amount -> coverage, 1 - e^(-1.7 ink), tabulated over 0..6.
   const EXP = new Float32Array(512);
   for (let i = 0; i < 512; i++) EXP[i] = 1 - Math.exp(-(i / 85) * 1.7);
@@ -184,34 +196,57 @@
   function buildHatch(w, h, toolName, tool, sp, hw, press, blobP) {
     const key = w + 'x' + h + ':' + toolName + ':' + sp + ':' + hw + ':' + press + ':' + blobP;
     if (hatch && hatchKey === key) return hatch;
-    const L = tool.len * sp;
+    const L = tool.len * sp, gap = tool.gap;
     const out = [];
     for (let li = 0; li < 4; li++) {
       const map = new Uint16Array(w * h);
       const ca = Math.cos(tool.angles[li]), sa = Math.sin(tool.angles[li]);
+      // The bend's phase v*0.021 + u0*0.003 grows by a fixed step per pixel
+      // along a row, so its sine is stepped with a rotation instead of
+      // calling Math.sin per pixel (resynced every row, so no drift).
+      const dPh = -sa * 0.021 + ca * 0.003;
+      const cd = Math.cos(dPh), sd = Math.sin(dPh);
+      // Offsets keep u and sv positive so |0 can stand in for Math.floor.
+      const shift = li * sp * 0.37 + 4096 * sp, iSp = 1 / sp, iL = 1 / L;
+      const vOff = 4096 * L;
+      // Per-stroke values only change when the pixel crosses into another
+      // stroke, so they are cached and reused along the row.
+      let lk = -1, ls = -1, off = 0, rank = 0, pw = 0, width = 0, pr = 0;
       for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
+        const ph0 = y * ca * 0.021 + y * sa * 0.003 + li;
+        let sn = Math.sin(ph0), cs = Math.cos(ph0);
+        let row = y * w;
+        for (let x = 0; x < w; x++, row++) {
           const u0 = x * ca + y * sa;
           const v = -x * sa + y * ca;
-          const u = u0 + tool.bend * Math.sin(v * 0.021 + u0 * 0.003 + li) + li * sp * 0.37;
-          const k = Math.floor(u / sp);
-          const d = Math.abs(u - (k + 0.5) * sp);
-          const sv = (v + hash(k, li, 3) * L) / L;
-          const s = Math.floor(sv), t = sv - s;
-          const rank = hash(k, s, 11 + li);
-          const pw = hash(s, k, 17 + li);
-          const width = hw * (1 - press * 0.45 + press * 0.9 * pw);
-          let a = Math.min(1, Math.max(0, width + 0.5 - d));
+          const u = u0 + tool.bend * sn + shift;
+          const t1 = sn * cd + cs * sd; cs = cs * cd - sn * sd; sn = t1;
+          const k = (u * iSp) | 0;
+          let d = u - (k + 0.5) * sp; if (d < 0) d = -d;
+          if (k !== lk) { lk = k; ls = -1; off = hash(k, li, 3) * L + vOff; }
+          const sv = (v + off) * iL;
+          const s = sv | 0, t = sv - s;
+          if (s !== ls) {
+            ls = s;
+            rank = Math.min(255, Math.floor(hash(k, s, 11 + li) * 256)) << 8;
+            pw = hash(s, k, 17 + li);
+            width = hw * (1 - press * 0.45 + press * 0.9 * pw);
+            pr = 1 - press * 0.5 + press * 0.5 * pw;
+          }
+          let a = width + 0.5 - d;
+          if (a <= 0) a = 0; else if (a > 1) a = 1;
           // A blob where the pen paused at the start of a stroke.
           if (blobP && pw < blobP) {
             const br = hw * 2.6, along = t * L - br * 1.2;
             if (d * d + along * along < br * br) a = 1.45;
           }
           if (a > 0 && a < 1.4) {
-            if (tool.gap) a *= smooth(0, tool.gap, t) * smooth(1, 1 - tool.gap, t);
-            a *= 1 - press * 0.5 + press * 0.5 * pw;
+            // Lift-off at both ends of the stroke (only near the ends).
+            if (gap && (t < gap || t > 1 - gap)) a *= smooth(0, gap, t) * smooth(1, 1 - gap, t);
+            a *= pr;
           }
-          map[y * w + x] = Math.min(255, Math.round(a / INK_UNIT)) | (Math.min(255, Math.floor(rank * 256)) << 8);
+          const q = (a * INV_UNIT + 0.5) | 0;
+          map[row] = (q > 255 ? 255 : q) | rank;
         }
       }
       out.push(map);
@@ -255,7 +290,7 @@
     const L0 = layers[0], L1 = layers[1], L2 = layers[2], L3 = layers[3];
     const t2 = thresh * thresh, eRange = 1 / 0.09;
     const toothLo = isChalk ? 0.35 : isPencil ? 0.75 : 1, toothK = isChalk ? 0.75 / 255 : isPencil ? 0.3 / 255 : 0;
-    const shade255 = shade * 255 * 4.5;
+    const shade255 = shade * 255 * 3.6;
 
     for (let y = 0; y < h; y++) {
       const rm = (y > 0 ? y - 1 : 0) * w, r0 = y * w, rp = (y < h - 1 ? y + 1 : y) * w;
@@ -275,19 +310,19 @@
           ink = e * e * (3 - 2 * e) * lineK;
         }
         const tone = light ? gray[i] : 1 - gray[i];
-        if (shade > 0 && tone >= 0.22) {
+        if (shade > 0 && tone >= 0.3) {
           // Each layer reveals more of its strokes as the tone darkens.
           let cell = L0[i];
-          if ((cell >> 8) <= (tone - 0.22) * shade255) ink += (cell & 255) * (INK_UNIT * 0.8);
-          if (tone >= 0.42) {
+          if ((cell >> 8) <= (tone - 0.3) * shade255) ink += (cell & 255) * (INK_UNIT * 0.8);
+          if (tone >= 0.48) {
             cell = L1[i];
-            if ((cell >> 8) <= (tone - 0.42) * shade255) ink += (cell & 255) * (INK_UNIT * 0.87);
-            if (tone >= 0.6) {
+            if ((cell >> 8) <= (tone - 0.48) * shade255) ink += (cell & 255) * (INK_UNIT * 0.87);
+            if (tone >= 0.64) {
               cell = L2[i];
-              if ((cell >> 8) <= (tone - 0.6) * shade255) ink += (cell & 255) * (INK_UNIT * 0.94);
-              if (tone >= 0.76) {
+              if ((cell >> 8) <= (tone - 0.64) * shade255) ink += (cell & 255) * (INK_UNIT * 0.94);
+              if (tone >= 0.8) {
                 cell = L3[i];
-                if ((cell >> 8) <= (tone - 0.76) * shade255) ink += (cell & 255) * INK_UNIT;
+                if ((cell >> 8) <= (tone - 0.8) * shade255) ink += (cell & 255) * INK_UNIT;
               }
             }
           }
