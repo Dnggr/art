@@ -2,7 +2,7 @@
 
 **Turn your photos and videos into niche art.**
 
-Twenty-eight free, browser-based tools, each one a specific niche art form:
+Twenty-six free, browser-based tools, each one a specific niche art form:
 risograph zines, ballpoint notebook doodles, sumi-e ink wash, cyanotype sun
 prints, linocuts, embroidered patches, patent drawings, mosaic floors,
 cross-stitch, stained glass, copperplate engravings, VHS tape, CCTV footage,
@@ -34,7 +34,6 @@ editor. Every tool does one visual thing well.
 | **Trail Map** | Printed hiking map: smooth brown contours with every fifth line bolder and labelled with its elevation, green-to-tan elevation tint, a dashed trail climbing to a summit marker, grid ticks, north arrow and scale bar. Also nautical chart (coastline, depth soundings, compass rose), neon night topo and blueprint survey. |
 | **Pocket LCD** | Low-res dithered screens in their own housings: a 4-shade green handheld LCD with pixel gaps and ghosting, a 1-bit desktop window, a four-color monitor with scanlines, and e-ink. Bayer or Floyd–Steinberg, adjustable screen width, levels and contrast. |
 | **Terminal** | ASCII art on a phosphor CRT: glow, scanlines, rounded tube, status line, editable prompt and a blinking cursor. Amber monitor, a 16-color BBS screen, and a typewriter page (Courier ink with jitter, uneven ink and overstrikes). Characters are stamped from a cached glyph atlas, with a contrast stretch for dim shots. |
-| **Callouts** | Numbered markers on the parts of your picture. The default look is a cyberpunk HUD: the picture is graded through a dark-to-neon ramp (driven by the three color pickers) with a red/blue channel split, scanlines and a vignette; glowing lines run to clipped number tags (01 02 03), points get targeting brackets that pulse on video, and tags flicker now and then. Tap the picture to place up to 12 points (tap again to remove), or let it pick the most detailed spots and follow them on video. Presets: neon hud, acid signal (animated), blackout, plus the printed looks: museum plate, blueprint, hand notes and reel intro. Names are optional (beside the numbers or in a key). |
 | **Cyanotype** | Antique photo processes: Prussian-blue sun print in a brushed patch of emulsion with streaky edges, cold-press paper texture and age stains; van dyke brown; albumen sepia in an oval card mount. *Toned duotone* keeps the old two-color gradient map with optional hue drift. |
 | **Linocut** | Carved relief print: deep shadows stay solid ink, highlights are cut to bare paper, and mid-tones become gouge lines whose width follows the tone and whose direction follows the shapes. Mottled ink, paper fibre, and a pencil edition number, title and signature under the image. Also *two-color* (an off-register key block), *woodcut* (cuts along a wavy grain) and *gold on navy*. |
 | **Engraving** | Intaglio print from a copper plate: burin lines that swell in the shadows and taper to hairlines in the lights, bent over the forms like an engraved banknote portrait, with a second and third set crossing in the darks. Plate mark pressed into cream paper, a thin wiped film of plate tone and an italic title. Also *banknote* (fine green lines in an oval vignette), *etching* (wandering needle lines), *mezzotint* (velvet burr burnished toward the light) and *red etching*. |
@@ -51,7 +50,6 @@ editor. Every tool does one visual thing well.
 | **Contact Sheet** | Darkroom contact sheet: the picture as frames on crooked film strips with sprocket holes and edge print (frame numbers, ▸12A), each cropped and exposed a little differently, on paper or a light table, with a red grease-pencil pick. *Proof marked up* adds crop brackets, X'd rejects and a note; medium format uses square frames. *Pop panels* keeps the old per-panel effects grid. |
 | **Stained Glass** | Leaded stained glass: Voronoi pieces snapped to jewel colors, with glowing centres, dark rims, streaks and seed bubbles, rounded lead came, and painted detail so faces come back. Gothic arch window on a brick wall, rose window, or a glass lamp shade; *mosaic tiles* keeps the old look. *Detail* makes pieces smaller where the picture is busy. |
 | **Cross-Stitch** | Cross-stitch on aida cloth: the picture reduced to a set number of floss colors (median cut + k-means, stable on video), each cell a shaded X of thread with sheen, optional oval wooden hoop. Also fuse beads on a pegboard and toy bricks with studs. |
-| **BlobTrace** | Finds high-contrast points and turns them into a sci-fi tracker (ID-tagged boxes, confidence bars, network lines, HUD readout), a constellation map, an evidence board with red string and pins, or plain minimal lines. IDs stay with points on video. |
 | **Mosaic Floor** | Roman floor mosaic: irregular hand-cut tesserae turned to follow the shapes (andamento), colored from a box of stone, set in grout, framed by a braided border band. Also *byzantine gold* smalti, clean *subway tile* bricks and a *pebble beach* floor. |
 
 **Lenses, time and rhythm**
@@ -67,10 +65,10 @@ editor. Every tool does one visual thing well.
 | **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
 | **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack or a song you add |
 
-All 28 accept **images and video**. Video re-renders every frame live and
+All 26 accept **images and video**. Video re-renders every frame live and
 exports with its audio, as **MP4** where the browser can record it (current
 Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
-Slit-Scan, Time Stack, Callouts draw-in, the Terminal cursor,
+Slit-Scan, Time Stack, the Terminal cursor,
 pop panels on Contact Sheet, drifting Stained Glass or Trail Map, flowing Acid Poster, Droste zoom, Cyanotype hue drift or the
 Toy Camera wave blur) also run live on still images, and you can record those
 as a 6-second clip.
@@ -194,7 +192,7 @@ pixelforge/
 │   │   └── grid.js               # Grid sampling, Sobel, value noise, median cut (Linocut, Embroidery, Patent, Mosaic)
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
-│   │   └── <effect>.js           # One file per effect (28 total)
+│   │   └── <effect>.js           # One file per effect (26 total)
 │   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
@@ -236,8 +234,8 @@ Optional schema fields:
 | `animated` | `true` or `(params) => boolean`. While true, still images are redrawn every frame, and the export menu offers a recorded clip. |
 | `wantsAudio` | The engine attaches an `AnalyserNode` to the video's sound, adds the *Soundtrack* section for a song, and fills `info.audio` (`active`, `level`, `bass`, `mid`, `treble`, each 0–1) every frame |
 | `note` | A short how-to shown as a sticky note at the top of the settings rail |
-| `pins` | `{ key, max, map(nx, ny, w, h, params) }`. Taps on the picture add or remove points, stored in the hidden text param `key` as `"x,y;x,y"`, so undo, share links and remembered settings cover them. `map` turns a tap's position on the canvas (0–1) into a position on the picture, or `null` if the tap missed it. The rail gets a "points placed / Remove last / Clear points" row. Used by Callouts. |
-| `demo` | Settings used only for the home-page preview (Callouts uses it to place points on the doodle) |
+| `pins` | `{ key, max, map(nx, ny, w, h, params) }`. Taps on the picture add or remove points, stored in the hidden text param `key` as `"x,y;x,y"`, so undo, share links and remembered settings cover them. `map` turns a tap's position on the canvas (0–1) into a position on the picture, or `null` if the tap missed it. The rail gets a "points placed / Remove last / Clear points" row. |
+| `demo` | Settings used only for the home-page preview (for example, to place pins on the doodle) |
 
 A param with `hidden: true` is kept in settings, undo and share links but
 gets no control in the rail.
@@ -263,9 +261,8 @@ Files carry header comments on their role, plus inline `PROBLEM:` /
 `SOLUTION:` notes at the tricky parts. Those cover the video-export audio
 graph, carrying an image between tool pages through `sessionStorage`, why
 the roughen filter sits on a pseudo-element, why Riso Print walks each ink's
-lattice in rotated space, and why BlobTrace's
-point selection is a deliberately simplified stand-in for real blob
-detection.
+lattice in rotated space, and why Mosaic Floor lays its stones in
+distance-field rows.
 
 ## Adding a new effect
 
@@ -291,7 +288,6 @@ A typical slider/select/color/toggle effect needs no changes to `studio-engine.j
 - **MP4 audio is whatever the browser records.** Chrome may put Opus audio inside the MP4, which some phone galleries and older players won't play. If a clip plays silent somewhere, open it in a browser or VLC, or re-export from Safari, which records AAC.
 - **Recording with a song plays the song in real time**, so a 30-second clip takes 30 seconds to record. The browser tab needs to stay visible while it records.
 - **The tool switcher carries images, not videos.** A video's object URL dies with the page, so after switching you'll need to reopen the clip. Very large images that exceed the browser's `sessionStorage` quota fall back to a high-quality JPEG handoff, or aren't carried over at all.
-- **BlobTrace is not real computer-vision blob detection** (no SIFT, optical flow or similar). It's a lightweight approximation (coarse-grid local-contrast scoring plus greedy point selection), chosen because it's cheap enough to rerun on every video frame. See `effects/blobtrace.js`.
 - **The hand-drawn outlines rely on SVG filters on CSS pseudo-elements.** Where a browser doesn't apply them, you still get the asymmetric hand-cut corners, just without the wobble.
 
 ## License

@@ -19,7 +19,7 @@
   function defaultsFor(mod) {
     const p = {};
     mod.params.forEach((x) => { p[x.key] = x.default; });
-    // Optional example settings for previews (Callouts shows named points).
+    // Optional example settings for previews (e.g. pins placed on the doodle).
     return Object.assign(p, mod.demo || {});
   }
 

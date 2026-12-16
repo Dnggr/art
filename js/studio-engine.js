@@ -666,7 +666,7 @@ PF.Studio = (function () {
       return section;
     }
 
-    // --- Pins: tap the picture to place numbered points (Callouts) -------------------------
+    // --- Pins: tap the picture to place points (any effect with mod.pins) -------------------------
     const pinsUI = {};
     function pinList() { return PF.fx.parsePins(state.params[mod.pins.key]); }
     function updatePinsRow() {

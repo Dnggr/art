@@ -177,7 +177,10 @@
       assert(card.matches('a[href]') || card.querySelector('a[href]'), 'card ' + i + ' has no link');
     });
     assert(doc.querySelector('.highlights [data-surprise]'), 'no Surprise me in the strip');
-    assert(!/Twenty-six/.test(doc.body.textContent), 'still says Twenty-six');
+    // The headline count must match the tools that actually exist.
+    const n = f.contentWindow.PF.Effects.ORDER.length;
+    assert(new RegExp('\\b' + n + ' art forms').test(doc.body.textContent), 'home page count does not say ' + n + ' art forms');
+    assert(doc.querySelectorAll('.tool-card').length === n, 'tool cards != ' + n);
     f.remove();
   });
 
