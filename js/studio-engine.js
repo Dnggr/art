@@ -48,6 +48,11 @@ PF.Studio = (function () {
     gifSeconds: 10,
     songMB: 50,
   };
+  // Imported video: playback speeds, clip-length chips (output seconds) and
+  // the clip a new video starts with.
+  const SPEEDS = [0.25, 0.5, 1, 2];
+  const LENGTHS = [1, 2, 3, 4, 5];
+  const CLIP_DEFAULT = 5;
   const ic = (n) => PF.sketch.icon(n);
 
   const FORMATS = {
@@ -223,15 +228,22 @@ PF.Studio = (function () {
             <input type="range" id="r-scrub" min="0" max="1000" value="0" step="1" aria-label="Playhead" />
             <span class="timeline-readout" id="v-scrub">0:00 / 0:00</span>
           </div>
-          <div class="timeline-row">
-            <label for="r-trim-start">Trim in</label>
-            <input type="range" id="r-trim-start" min="0" max="1000" value="0" step="1" />
-            <span class="timeline-readout" id="v-trim-start">0:00</span>
+          <div class="timeline-row clip-row">
+            <span class="clip-label" id="speed-label">Speed</span>
+            <div class="chip-row" id="speed-chips" role="group" aria-labelledby="speed-label"></div>
+            <span class="clip-label" id="len-label">Clip</span>
+            <div class="chip-row" id="len-chips" role="group" aria-labelledby="len-label"></div>
+            <span class="timeline-readout" id="v-clip">0:00.0 – 0:00.0</span>
           </div>
-          <div class="timeline-row">
-            <label for="r-trim-end">Trim out</label>
-            <input type="range" id="r-trim-end" min="0" max="1000" value="1000" step="1" />
-            <span class="timeline-readout" id="v-trim-end">0:00</span>
+          <div class="trimmer" id="trimmer" title="Drag the window to choose the part of the video to use; drag its edges to fine-tune">
+            <canvas class="filmstrip" id="filmstrip" aria-hidden="true"></canvas>
+            <div class="trim-shade" id="trim-shade-l"></div>
+            <div class="trim-shade" id="trim-shade-r"></div>
+            <div class="trim-window" id="trim-window" role="slider" tabindex="0" aria-label="Clip position (arrow keys move it)">
+              <span class="trim-grip trim-grip-l" id="trim-grip-l" aria-hidden="true"></span>
+              <span class="trim-grip trim-grip-r" id="trim-grip-r" aria-hidden="true"></span>
+            </div>
+            <div class="trim-head" id="trim-head" aria-hidden="true"></div>
           </div>
         </div>
 
@@ -276,8 +288,10 @@ PF.Studio = (function () {
       btnOpen: q('#btn-open'), btnSample: q('#btn-sample'), btnExport: q('#btn-export'),
       exportLabel: q('#export-label'), btnExportMenu: q('#btn-export-menu'), exportMenu: q('#export-menu'),
       btnPlay: q('#btn-play'), rScrub: q('#r-scrub'), vScrub: q('#v-scrub'),
-      rTrimStart: q('#r-trim-start'), vTrimStart: q('#v-trim-start'),
-      rTrimEnd: q('#r-trim-end'), vTrimEnd: q('#v-trim-end'),
+      speedChips: q('#speed-chips'), lenChips: q('#len-chips'), vClip: q('#v-clip'),
+      trimmer: q('#trimmer'), filmstrip: q('#filmstrip'), trimWindow: q('#trim-window'),
+      trimShadeL: q('#trim-shade-l'), trimShadeR: q('#trim-shade-r'),
+      trimGripL: q('#trim-grip-l'), trimGripR: q('#trim-grip-r'), trimHead: q('#trim-head'),
       shortcuts: q('#shortcuts'),
       btnCamera: q('#btn-camera'), livebar: q('#livebar'), liveLabel: q('#live-label'),
       btnFlip: q('#btn-flip'), btnCamStop: q('#btn-cam-stop'),
@@ -303,6 +317,7 @@ PF.Studio = (function () {
       source: null,          // <canvas> for image, <video> element for video
       params: Object.assign({}, defaults, loadSaved(mod) || {}),
       duration: 0, trimStart: 0, trimEnd: 0,
+      speed: 1,              // playback speed of the imported video (0.25 - 2)
       exporting: false,
       audioCtx: null, gainNode: null, analyser: null,
       exportFeatureSupported: !!(refs.canvas.captureStream && pickSupportedMimeType()),
@@ -1028,6 +1043,7 @@ PF.Studio = (function () {
       const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
 
       refs.video.currentTime = state.trimStart;
+      refs.video.playbackRate = state.speed;
       refs.video.muted = false;
       recorder.start();
       await refs.video.play().catch(() => {});
@@ -1154,6 +1170,8 @@ PF.Studio = (function () {
       refs.video.removeAttribute('src');
       refs.video.muted = true;
       refs.video.playsInline = true;
+      refs.video.defaultPlaybackRate = 1;
+      refs.video.playbackRate = 1;
       refs.video.srcObject = stream;
       if (!refs.video.videoWidth) await new Promise((r) => { refs.video.onloadedmetadata = r; });
       await refs.video.play().catch(() => {});
@@ -1266,7 +1284,9 @@ PF.Studio = (function () {
       const fromVideo = state.mediaType === 'video' && !state.live;
       let span = seconds;
       if (fromVideo) {
-        span = Math.min(LIMITS.gifSeconds, Math.max(0.2, state.trimEnd - state.trimStart));
+        // The clip plays at the chosen speed, so its real length is the
+        // source span divided by the speed.
+        span = Math.min(LIMITS.gifSeconds, Math.max(0.2, (state.trimEnd - state.trimStart) / state.speed));
         refs.video.currentTime = state.trimStart;
         await refs.video.play().catch(() => {});
         setPlayIcon(true);
@@ -1397,6 +1417,10 @@ PF.Studio = (function () {
       stopCamera();
       if (refs.video.src && refs.video.src.startsWith('blob:')) URL.revokeObjectURL(refs.video.src);
       refs.video.src = URL.createObjectURL(file);
+      // A new src resets playbackRate to the default, so the chosen speed
+      // is kept as the default too.
+      refs.video.defaultPlaybackRate = state.speed;
+      refs.video.playbackRate = state.speed;
       await new Promise((resolve, reject) => {
         refs.video.onloadedmetadata = resolve;
         refs.video.onerror = () => reject(new Error('This video format can’t be decoded by your browser.'));
@@ -1417,16 +1441,20 @@ PF.Studio = (function () {
           ? `That video is ${Math.round(state.duration / 60)} minutes long. The limit is ${LIMITS.videoMinutes}: trim it first.`
           : 'That video has no fixed length, so it can’t be opened.');
       }
+      // Short clips are the point: start with a 5-second clip (or the whole
+      // video if it is shorter) that can be dragged along the filmstrip.
       state.trimStart = 0;
-      state.trimEnd = Math.min(state.duration, LIMITS.exportSeconds);
-      if (state.duration > LIMITS.exportSeconds) {
-        PF.sketch.toast(`Exports are limited to ${LIMITS.exportSeconds / 60} minutes, so the trim is set to the first ${LIMITS.exportSeconds / 60}. Move it to choose another part.`);
+      state.trimEnd = Math.min(state.duration, CLIP_DEFAULT * state.speed);
+      if (state.duration > state.trimEnd + 0.05) {
+        PF.sketch.toast(`Using a ${CLIP_DEFAULT}-second clip. Drag the window on the filmstrip to pick the part, or choose another length.`);
       }
-      [refs.rScrub, refs.rTrimStart, refs.rTrimEnd].forEach((el) => { el.max = Math.round(state.duration * 10); });
-      refs.rTrimStart.value = 0;
-      refs.rTrimEnd.value = Math.round(state.trimEnd * 10);
+      refs.rScrub.max = Math.round(state.duration * 10);
       syncTrimReadouts();
       refs.video.currentTime = 0;
+      // After the workspace (and so the timeline) is shown, so the strip
+      // knows its real width.
+      const stripUrl = refs.video.src;
+      setTimeout(() => buildFilmstrip(stripUrl), 60);
     }
 
     function showWorkspace(label) {
@@ -1583,16 +1611,167 @@ PF.Studio = (function () {
     }
 
     // --- Video timeline --------------------------------------------------------------------------------
-    function syncTrimReadouts() {
-      refs.vTrimStart.textContent = PF.dom.formatTime(state.trimStart);
-      refs.vTrimEnd.textContent = PF.dom.formatTime(state.trimEnd);
-      PF.sketch.syncRange(refs.rTrimStart);
-      PF.sketch.syncRange(refs.rTrimEnd);
+    /*
+     * PROBLEM: two "trim in / trim out" sliders are fiddly for the short
+     * clips people actually make, and give no idea of what is in the video.
+     * SOLUTION: a filmstrip of thumbnails with a clip WINDOW on it. Length
+     * chips (1-5 s, or Full) size the window in output seconds, the speed
+     * chips (0.25x-2x) set the playback rate, and the window is dragged
+     * along the strip to pick the part; its edges fine-tune it. At 2x a
+     * 5-second clip covers 10 seconds of the video, at 0.25x just 1.25.
+     */
+    const fmtClip = (t) => {
+      if (!isFinite(t) || t < 0) t = 0;
+      const m = Math.floor(t / 60), sec = t - m * 60;
+      return m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(1);
+    };
+    const outLength = () => (state.trimEnd - state.trimStart) / state.speed;
+    function makeChips(host, items, label, onPick) {
+      return items.map((v) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn chip'; b.textContent = label(v);
+        b.addEventListener('click', () => onPick(v));
+        host.appendChild(b);
+        return b;
+      });
     }
+    const speedBtns = makeChips(refs.speedChips, SPEEDS, (v) => (v < 1 ? String(v).replace(/^0/, '') : v) + '×', setSpeed);
+    const lenBtns = makeChips(refs.lenChips, [...LENGTHS, 0], (v) => (v ? v + 's' : 'Full'), setClipLength);
+    speedBtns.forEach((b, i) => { b.title = SPEEDS[i] < 1 ? 'Slow motion' : SPEEDS[i] > 1 ? 'Fast forward' : 'Normal speed'; });
+    lenBtns[lenBtns.length - 1].title = `The whole video (up to ${LIMITS.exportSeconds / 60} minutes of output)`;
+
+    // Moves/resizes the clip window, keeping it inside the video and within
+    // the export limit (measured in output seconds).
+    function setWindow(start, end) {
+      const d = state.duration;
+      const minSpan = Math.min(d, 0.2 * state.speed), maxSpan = Math.min(d, LIMITS.exportSeconds * state.speed);
+      let span = Math.max(minSpan, Math.min(maxSpan, end - start));
+      start = Math.max(0, Math.min(d - span, start));
+      state.trimStart = start;
+      state.trimEnd = Math.min(d, start + span);
+      syncTrimReadouts();
+    }
+    function setClipLength(n) {
+      if (state.mediaType !== 'video') return;
+      if (!n) setWindow(0, state.duration);
+      else setWindow(state.trimStart, state.trimStart + n * state.speed);
+      refs.video.currentTime = state.trimStart;
+    }
+    function setSpeed(v) {
+      const keep = outLength();
+      state.speed = v;
+      refs.video.defaultPlaybackRate = v;
+      refs.video.playbackRate = v;
+      if (state.mediaType === 'video' && state.duration) {
+        // Keep the clip the same length in output seconds.
+        setWindow(state.trimStart, state.trimStart + keep * v);
+      } else syncTrimReadouts();
+    }
+    function syncTrimReadouts() {
+      const out = outLength();
+      refs.vClip.textContent = `${fmtClip(state.trimStart)} – ${fmtClip(state.trimEnd)} · ${out.toFixed(1)} s`;
+      speedBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(SPEEDS[i] === state.speed)));
+      const full = state.trimStart <= 0.01 && state.trimEnd >= state.duration - 0.01 && out > LENGTHS[LENGTHS.length - 1] + 0.05;
+      lenBtns.forEach((b, i) => {
+        const n = i < LENGTHS.length ? LENGTHS[i] : 0;
+        b.setAttribute('aria-pressed', String(n ? Math.abs(out - n) < 0.05 : full));
+      });
+      const d = state.duration || 1;
+      const l = (state.trimStart / d) * 100, r = (state.trimEnd / d) * 100;
+      refs.trimWindow.style.left = l + '%';
+      refs.trimWindow.style.width = (r - l) + '%';
+      refs.trimShadeL.style.width = l + '%';
+      refs.trimShadeR.style.left = r + '%';
+      refs.trimWindow.setAttribute('aria-valuemin', '0');
+      refs.trimWindow.setAttribute('aria-valuemax', String(Math.round(d * 10) / 10));
+      refs.trimWindow.setAttribute('aria-valuenow', String(Math.round(state.trimStart * 10) / 10));
+      refs.trimWindow.setAttribute('aria-valuetext', `${fmtClip(state.trimStart)} to ${fmtClip(state.trimEnd)}`);
+    }
+
+    // Filmstrip thumbnails come from a second, hidden <video> on the same
+    // file, so building them never moves the main playhead.
+    let stripToken = 0;
+    async function buildFilmstrip(url) {
+      const token = ++stripToken;
+      const c = refs.filmstrip;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W = Math.max(60, refs.trimmer.clientWidth || 600), H = 44;
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+      const x = c.getContext('2d');
+      x.fillStyle = '#1b1a18'; x.fillRect(0, 0, c.width, c.height);
+      const v = document.createElement('video');
+      v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = url;
+      try {
+        await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; });
+      } catch (e) { return; }
+      const ar = (v.videoWidth / v.videoHeight) || 1.6;
+      const tw = H * dpr * ar;
+      const n = Math.max(1, Math.ceil(c.width / tw));
+      for (let i = 0; i < n; i++) {
+        if (token !== stripToken) return;
+        const t = Math.min(state.duration - 0.05, ((i + 0.5) / n) * state.duration);
+        await new Promise((res) => {
+          const done = () => { v.removeEventListener('seeked', done); res(); };
+          v.addEventListener('seeked', done);
+          v.currentTime = Math.max(0, t);
+          setTimeout(done, 1500);
+        });
+        if (token !== stripToken) return;
+        x.drawImage(v, i * tw, 0, tw, c.height);
+      }
+      v.removeAttribute('src'); v.load();
+    }
+
+    // Dragging: the window body moves the clip, the grips move one edge.
+    let drag = null;
+    refs.trimmer.addEventListener('pointerdown', (e) => {
+      if (state.mediaType !== 'video' || state.exporting) return;
+      const rect = refs.trimmer.getBoundingClientRect();
+      const tAt = (cx) => ((cx - rect.left) / rect.width) * state.duration;
+      const mode = e.target === refs.trimGripL ? 'l' : e.target === refs.trimGripR ? 'r'
+        : e.target === refs.trimWindow ? 'move' : 'jump';
+      if (mode === 'jump') {
+        // Clicking the strip outside the window centers the window there.
+        const span = state.trimEnd - state.trimStart;
+        setWindow(tAt(e.clientX) - span / 2, tAt(e.clientX) + span / 2);
+        refs.video.currentTime = state.trimStart;
+      }
+      drag = { mode: mode === 'jump' ? 'move' : mode, t0: tAt(e.clientX), s0: state.trimStart, e0: state.trimEnd, tAt };
+      refs.trimmer.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    refs.trimmer.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dt = drag.tAt(e.clientX) - drag.t0;
+      if (drag.mode === 'move') setWindow(drag.s0 + dt, drag.e0 + dt);
+      else if (drag.mode === 'l') setWindow(Math.min(drag.s0 + dt, drag.e0 - 0.2 * state.speed), drag.e0);
+      else setWindow(drag.s0, drag.e0 + dt);
+      refs.video.currentTime = drag.mode === 'r' ? Math.max(state.trimStart, state.trimEnd - 0.05) : state.trimStart;
+    });
+    const endDrag = () => { drag = null; };
+    refs.trimmer.addEventListener('pointerup', endDrag);
+    refs.trimmer.addEventListener('pointercancel', endDrag);
+    refs.trimWindow.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const step = (e.shiftKey ? 1 : 0.1) * (e.key === 'ArrowLeft' ? -1 : 1);
+      setWindow(state.trimStart + step, state.trimEnd + step);
+      refs.video.currentTime = state.trimStart;
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    let stripTimer = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(stripTimer);
+      stripTimer = setTimeout(() => {
+        if (state.mediaType === 'video' && !state.live && refs.video.src) buildFilmstrip(refs.video.src);
+      }, 300);
+    });
+
     function updateScrubUI() {
       refs.rScrub.value = Math.round(refs.video.currentTime * 10);
       PF.sketch.syncRange(refs.rScrub);
       refs.vScrub.textContent = PF.dom.formatTime(refs.video.currentTime) + ' / ' + PF.dom.formatTime(state.duration);
+      refs.trimHead.style.left = ((refs.video.currentTime / (state.duration || 1)) * 100) + '%';
     }
     function setPlayIcon(playing) {
       refs.btnPlay.innerHTML = ic(playing ? 'pause' : 'play');
@@ -1615,20 +1794,6 @@ PF.Studio = (function () {
     }
 
     refs.rScrub.addEventListener('input', () => { refs.video.currentTime = Number(refs.rScrub.value) / 10; });
-    refs.rTrimStart.addEventListener('input', () => {
-      const val = Math.min(Number(refs.rTrimStart.value) / 10, state.trimEnd - 0.2);
-      state.trimStart = Math.max(0, val, state.trimEnd - LIMITS.exportSeconds);
-      refs.rTrimStart.value = Math.round(state.trimStart * 10);
-      refs.video.currentTime = state.trimStart;
-      syncTrimReadouts();
-    });
-    refs.rTrimEnd.addEventListener('input', () => {
-      const val = Math.max(Number(refs.rTrimEnd.value) / 10, state.trimStart + 0.2);
-      state.trimEnd = Math.min(state.duration, val, state.trimStart + LIMITS.exportSeconds);
-      refs.rTrimEnd.value = Math.round(state.trimEnd * 10);
-      refs.video.currentTime = Math.max(state.trimStart, state.trimEnd - 0.05);
-      syncTrimReadouts();
-    });
     refs.video.addEventListener('timeupdate', () => {
       if (!state.exporting && refs.video.currentTime >= state.trimEnd) refs.video.currentTime = state.trimStart;
     });

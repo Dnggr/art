@@ -112,7 +112,7 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Phone layout** | On a phone the toolbar packs into two rows and the picture sticks to the top of the screen while the settings scroll underneath, so you always see what a slider does |
 | **Soundtrack** | On tools that react to sound, add a song. It loops with the play button and is mixed into recorded clips. |
 | **Auto light** | Runs before every effect. Dark or flat shots (night clips, dim-room selfies) are stretched to the full brightness range and their midtones lifted, so effects that work from brightness don't come out black or empty. Well-exposed photos pass through almost unchanged. Video re-measures every few frames and eases between values, so it never flickers. One slider at the top of the rail, remembered per device; 0 turns it off. |
-| **Trim video** | Playhead plus trim in/out sliders. Only the trimmed range loops and exports. |
+| **Video clips** | Speed chips (0.25×, 0.5×, 1×, 2×) and clip-length chips (1–5 s, or Full) over a filmstrip of the video. A new video opens as a 5-second clip; drag the window along the filmstrip to pick the part, drag its edges to fine-tune, or use the arrow keys (Shift for whole seconds). Lengths are output seconds, so a 5 s clip at 2× uses 10 s of the video and at 0.25× uses 1.25 s. Only the clip loops and exports, at the chosen speed. |
 | **Shortcuts** | Press <kbd>?</kbd> for the full list |
 
 ## Design: a sketchbook, not a dashboard
@@ -143,7 +143,7 @@ screen, and each one says what to do instead when you hit it.
 | Image size | 100 megapixels | A decoded 100 MP image is ~400 MB of pixels; working size is capped at 1800px anyway |
 | Video file | 500 MB | Browsers hold the whole file in memory to seek it |
 | Video length | 10 minutes | Longer clips are refused with a message to trim them first |
-| One export | 3 minutes | Video export plays the range in real time; longer clips open with the trim set to the first 3 minutes, and the trim handles can't span more |
+| One export | 3 minutes | Video export plays the range in real time; new videos open as a 5-second clip, and the clip window can't span more than 3 minutes of output |
 | Camera recording, song clips | 60 seconds | Recording runs in real time and holds the clip in memory |
 | GIF | 10 seconds | 10 fps at up to 400px; longer GIFs get too big for chat apps |
 | Song | 50 MB | |
