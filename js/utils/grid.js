@@ -153,10 +153,31 @@ PF.grid = (function () {
     return best;
   }
 
+  /**
+   * Most common label in each 3x3 neighbourhood (labels 0..n-1): removes
+   * single-cell specks so every region is a shape, not noise.
+   */
+  function modeFilter(idx, gw, gh, n) {
+    const out = new Uint8Array(idx.length), cnt = new Uint16Array(n);
+    for (let y = 0; y < gh; y++) {
+      for (let x = 0; x < gw; x++) {
+        cnt.fill(0);
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = Math.min(gh - 1, Math.max(0, y + dy));
+          for (let dx = -1; dx <= 1; dx++) cnt[idx[yy * gw + Math.min(gw - 1, Math.max(0, x + dx))]]++;
+        }
+        let best = idx[y * gw + x], bc = cnt[best];
+        for (let k = 0; k < n; k++) if (cnt[k] > bc) { bc = cnt[k]; best = k; }
+        out[y * gw + x] = best;
+      }
+    }
+    return out;
+  }
+
   const rgb = (c, f) => {
     f = f == null ? 1 : f;
     return 'rgb(' + Math.min(255, Math.round(c[0] * f)) + ',' + Math.min(255, Math.round(c[1] * f)) + ',' + Math.min(255, Math.round(c[2] * f)) + ')';
   };
 
-  return { pixels, luminance, blur, sample, sobel, noise, palette, stablePalette, nearest, rgb };
+  return { pixels, luminance, blur, sample, sobel, noise, palette, stablePalette, nearest, modeFilter, rgb };
 })();

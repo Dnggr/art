@@ -5,7 +5,7 @@
 Thirty free, browser-based tools, each one a specific niche art form:
 risograph zines, ballpoint notebook doodles, sumi-e ink wash, cyanotype sun
 prints, linocuts, embroidered patches, patent drawings, mosaic floors,
-cross-stitch, stained glass, struck coins, VHS tape, CCTV footage,
+cross-stitch, stained glass, copperplate engravings, VHS tape, CCTV footage,
 darkroom contact sheets, toy-camera film, acid posters, trail maps and more.
 Each tool's default output is already the finished look; presets switch
 between related looks in the same family. Drop in an image or a clip, tweak
@@ -40,6 +40,7 @@ editor. Every tool does one visual thing well.
 | **Cursor Art** | The picture rebuilt from tiny 1-bit mouse pointers that size by tone and turn to follow edges, inside a retro desktop window (title bar, menus, status bar with the pointer count) on a teal desktop. Also hourglass *loading*, green block *terminal cursor*, and the old plain field. Shade or hard mask (Otsu) fill. |
 | **Cyanotype** | Antique photo processes: Prussian-blue sun print in a brushed patch of emulsion with streaky edges, cold-press paper texture and age stains; van dyke brown; albumen sepia in an oval card mount. *Toned duotone* keeps the old two-color gradient map with optional hue drift. |
 | **Linocut** | Carved relief print: deep shadows stay solid ink, highlights are cut to bare paper, and mid-tones become gouge lines whose width follows the tone and whose direction follows the shapes. Mottled ink, paper fibre, and a pencil edition number, title and signature under the image. Also *two-color* (an off-register key block), *woodcut* (cuts along a wavy grain) and *gold on navy*. |
+| **Engraving** | Intaglio print from a copper plate: burin lines that swell in the shadows and taper to hairlines in the lights, bent over the forms like an engraved banknote portrait, with a second and third set crossing in the darks. Plate mark pressed into cream paper, a thin wiped film of plate tone and an italic title. Also *banknote* (fine green lines in an oval vignette), *etching* (wandering needle lines), *mezzotint* (velvet burr burnished toward the light) and *red etching*. |
 | **Embroidery Patch** | Sewn patch: the picture reduced to a few thread colors, each region filled with satin stitches at that thread's own angle, with gap shadows, sheen and dark outline stitching where colors meet. Round, shield or square with a merrowed border on twill, denim, linen or felt; also a *hoop sampler* in a wooden hoop and fuzzy *varsity chenille*. |
 | **Patent Drawing** | An old patent figure: ink outlines and stippled shading on an aged, ruled sheet with a title, date, "FIG. 1", an inventor line and numbered reference leader lines (10, 12, 14...) pointing at the busiest parts. Also *blueprint*, a crisp *technical manual* page and a sepia *da Vinci notebook* with mirror-written notes. |
 
@@ -63,7 +64,6 @@ editor. Every tool does one visual thing well.
 | **Acid Poster** | 1960s psychedelic poster: a kaleidoscope mandala posterized to five flat fluoro inks, with a dripping melt, ripple bands, a wavy border and print grain; the melt can flow. Op-art (black and white rings), blacklight, and the plain kaleidoscope are presets. |
 | **Droste** | Your picture hung in a gallery frame inside itself, forever: gilded, black-with-mat or mirror frames on a textured wall, wound into a spiral or a straight tunnel, with an endless animated zoom. |
 | **Fluted Glass** | The picture behind reeded, frosted, glass-block or rain-wet glass (drops refract the scene), mounted as a minimal poster with a caption, glass type and an accent square. |
-| **Coin** | Struck coin or medal: the picture as a soft relief in a round field with a beaded circle, raised lettering on the rim (your own text), a reeded edge and contact shadow; gold, silver or bronze with wear and verdigris. *Stone tablet* keeps the old full-frame relief (stone, plaster, chrome, gold). |
 | **Toy Camera** | Plastic toy-camera photo: sharp middle, soft dark corners, toy-film, cross-processed or faded colors, grain, warm light leaks, and a square print border, instant-film card or film edge. The old linear, radial (zoom burst), spin and wave blurs are still under Blur. |
 | **Slit-Scan** | Time displacement: each strip of the frame comes from a different moment, so motion stretches and bends |
 | **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
@@ -73,8 +73,7 @@ All 30 accept **images and video**. Video re-renders every frame live and
 exports with its audio, as **MP4** where the browser can record it (current
 Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
 Slit-Scan, Time Stack, Front Page cuts, Callouts draw-in, the Terminal cursor,
-pop panels on Contact Sheet, drifting Stained Glass or Trail Map, orbiting
-Coin light, flowing Acid Poster, Droste zoom, Cyanotype hue drift or the
+pop panels on Contact Sheet, drifting Stained Glass or Trail Map, flowing Acid Poster, Droste zoom, Cyanotype hue drift or the
 Toy Camera wave blur) also run live on still images, and you can record those
 as a 6-second clip.
 

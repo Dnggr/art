@@ -19,9 +19,9 @@ PF.Effects = {
   // Tool groups, in display order. Shared by the home page sections and
   // the editor's tool switcher, so a tool always sits in the same place.
   GROUPS: [
-    { name: 'Print and paper', ids: ['halftone', 'sketch', 'brushwork', 'contour', 'dither', 'ascii', 'spreadsheet', 'frontpage', 'callouts', 'pointerfill', 'recolor', 'linocut', 'embroidery', 'patent'] },
+    { name: 'Print and paper', ids: ['halftone', 'sketch', 'brushwork', 'contour', 'dither', 'ascii', 'spreadsheet', 'frontpage', 'callouts', 'pointerfill', 'recolor', 'linocut', 'engraving', 'embroidery', 'patent'] },
     { name: 'Pixels and glitches', ids: ['glitch', 'pixelsort', 'gridsplit', 'cells', 'blocks', 'blobtrace', 'mosaic'] },
-    { name: 'Lenses, time and rhythm', ids: ['lens', 'kaleidoscope', 'droste', 'glass', 'relief', 'blur-studio', 'slitscan', 'timestack', 'pulsesync'] },
+    { name: 'Lenses, time and rhythm', ids: ['lens', 'kaleidoscope', 'droste', 'glass', 'blur-studio', 'slitscan', 'timestack', 'pulsesync'] },
   ],
 
   // Display names for every tool, available even on pages that only load
@@ -49,7 +49,6 @@ PF.Effects = {
     'kaleidoscope': 'Acid Poster',
     'droste': 'Droste',
     'glass': 'Fluted Glass',
-    'relief': 'Coin',
     'blur-studio': 'Toy Camera',
     'slitscan': 'Slit-Scan',
     'timestack': 'Time Stack',
@@ -58,6 +57,7 @@ PF.Effects = {
     'patent': 'Patent Drawing',
     'embroidery': 'Embroidery Patch',
     'linocut': 'Linocut',
+    'engraving': 'Engraving',
   },
 
   /**
