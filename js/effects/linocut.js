@@ -2,8 +2,8 @@
  * effects/linocut.js
  * Carved relief print. Deep shadows stay solid ink, highlights are cut
  * away to bare paper, and the mid-tones become gouge lines whose width
- * follows the tone and whose direction follows the shapes (the local
- * contour direction), the way a lino cutter works. Ink is mottled where
+ * follows the tone and that bend over the shapes, the way a lino
+ * cutter works. Ink is mottled where
  * the roller ran light, the paper has fibre, and the print is signed in
  * pencil under the image with an edition number.
  *
@@ -32,20 +32,18 @@
     for (let i = 0; i < L.length; i++) { if (L[i] < lo) lo = L[i]; if (L[i] > hi) hi = L[i]; }
     const span = Math.max(0.05, hi - lo);
     L = L.map((v) => (v - lo) / span);
-    const g = PF.grid.sobel(PF.grid.blur(L, gw, gh, 2), gw, gh);
-    // Contour direction = gradient rotated 90 degrees; store as doubled
-    // angle (cos 2a, sin 2a) so opposite directions blur together.
-    const c2 = new Float32Array(L.length), s2 = new Float32Array(L.length);
-    for (let i = 0; i < L.length; i++) {
-      const a = Math.atan2(g.gy[i], g.gx[i]) + Math.PI / 2;
-      const m = Math.min(1, g.mag[i] * 4) + 0.05;
-      c2[i] = Math.cos(2 * a) * m; s2[i] = Math.sin(2 * a) * m;
-    }
-    const cB = PF.grid.blur(c2, gw, gh, 3), sB = PF.grid.blur(s2, gw, gh, 3);
-
+    // Cut lines ride over the forms: straight gouges displaced by a broad
+    // and a closer blur of the picture. (A per-pixel direction field
+    // turned the lines into moiré swirls on photos.)
+    const broad = PF.grid.blur(L, gw, gh, Math.max(2, Math.round(gw / 30)));
+    const near = PF.grid.blur(L, gw, gh, 2);
+    const tilt = -0.35;
+    const ct = Math.cos(tilt), st = Math.sin(tilt);
     const ink = hexRgb(params.ink), ink2 = hexRgb(params.ink2), paper = hexRgb(params.paper);
     const NW = 40, NH = 30;
     const mottle = PF.grid.noise(NW, NH, 7), fibre = PF.grid.noise(160, 120, 11), grain = PF.grid.noise(24, 90, 5);
+    // Wood grain: smooth long streaks, not static.
+    const grainS = PF.grid.blur(grain, 24, 90, 2);
 
     const img = ctx.createImageData(w, h);
     const d = img.data;
@@ -66,11 +64,10 @@
         if (u >= 0 && u < 1 && v >= 0 && v < 1) {
           const gx = u * (gw - 1), gy = v * (gh - 1);
           const t = PF.grid.sample(L, gw, gh, gx, gy);
-          const ca = PF.grid.sample(cB, gw, gh, gx, gy), sa = PF.grid.sample(sB, gw, gh, gx, gy);
-          const ang = Math.atan2(sa, ca) / 2;
+          const bF = PF.grid.sample(broad, gw, gh, gx, gy), nF = PF.grid.sample(near, gw, gh, gx, gy);
           // Distance across the cut lines.
-          let across = (-Math.sin(ang) * x + Math.cos(ang) * y) / period;
-          if (wood) across = (y + Math.sin(x / (period * 6)) * period * 1.5 + PF.grid.sample(grain, 24, 90, u * 23, v * 89) * period * 3) / period;
+          let across = (-st * x + ct * y) / period + (bF - 0.5) * 4 + (nF - 0.5) * 1.8;
+          if (wood) across = (y + Math.sin(x / (period * 9) + v * 3) * period * 1.6 + (PF.grid.sample(grainS, 24, 90, u * 23, v * 89) - 0.5) * period * 7) / period + (nF - 0.5) * 1.5;
           const frac = across - Math.floor(across);
           const tri = Math.abs(frac - 0.5) * 2; // 0 at line centre, 1 between lines
           // Darker tone -> wider ink line between cuts.
@@ -84,7 +81,7 @@
             if (t2 < Math.min(0.95, thr + 0.38)) { const a = 0.85 - nz * 0.3 * tex; r += (ink2[0] - r) * a; gg += (ink2[1] - gg) * a; b += (ink2[2] - b) * a; }
           }
           if (inked) {
-            const a = 1 - (nz > 0.7 ? (nz - 0.7) * 0.9 : 0) * tex - (fb > 0.8 ? (fb - 0.8) * 1.5 : 0) * tex;
+            const a = 1 - (nz > 0.75 ? (nz - 0.75) * 0.4 : 0) * tex - (fb > 0.8 ? (fb - 0.8) * 1.5 : 0) * tex;
             r += (ink[0] - r) * a; gg += (ink[1] - gg) * a; b += (ink[2] - b) * a;
           }
         }

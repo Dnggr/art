@@ -2,7 +2,7 @@
 
 **Turn your photos and videos into niche art.**
 
-Thirty free, browser-based tools, each one a specific niche art form:
+Thirty-one free, browser-based tools, each one a specific niche art form:
 risograph zines, ballpoint notebook doodles, sumi-e ink wash, cyanotype sun
 prints, linocuts, embroidered patches, patent drawings, mosaic floors,
 cross-stitch, stained glass, copperplate engravings, VHS tape, CCTV footage,
@@ -49,6 +49,7 @@ editor. Every tool does one visual thing well.
 | Tool | What it does |
 |---|---|
 | **VHS** | Worn home-video tape: picture re-recorded at tape resolution, color smeared and offset from brightness, wobbling lines, tracking bands that roll on video, head-switching noise, dropouts, and a blocky on-screen display (PLAY ▶, SP, date). Camcorder adds REC, battery and timecode. *Digital glitch* keeps the old channel-shift and block corruption. |
+| **Burnout** | Blown-out gradient-map dither, the Y2K flyer / music-video look: contrast pushed until highlights burn to paper white and shadows crush to black, brightness mapped through 3–5 hot inks (black, blood red, orange, yellow, white by default), and every step between two inks dithered with a coarse grid (4×4 or 8×8 Bayer, clustered dot screen, lines or noise) at a chunky pixel size, scaled up nearest-neighbour so dots stay square. Strongly colored highlights (lipstick, jewellery) can bleed back through; optional glow blooms the burnt highlights. Presets: *inferno*, *acid*, *cyber pink*, *ice*, *sunset*, *xerox*. |
 | **Pixel Sort** | Glitch art: sorts runs of pixels in a brightness band (horizontal, vertical or both) into melting streaks with ragged ends, plus datamosh macroblocks, vaporwave or datamosh palettes, channel split, scanlines and grain. |
 | **Contact Sheet** | Darkroom contact sheet: the picture as frames on crooked film strips with sprocket holes and edge print (frame numbers, ▸12A), each cropped and exposed a little differently, on paper or a light table, with a red grease-pencil pick. *Proof marked up* adds crop brackets, X'd rejects and a note; medium format uses square frames. *Pop panels* keeps the old per-panel effects grid. |
 | **Stained Glass** | Leaded stained glass: Voronoi pieces snapped to jewel colors, with glowing centres, dark rims, streaks and seed bubbles, rounded lead came, and painted detail so faces come back. Gothic arch window on a brick wall, rose window, or a glass lamp shade; *mosaic tiles* keeps the old look. *Detail* makes pieces smaller where the picture is busy. |
@@ -69,7 +70,7 @@ editor. Every tool does one visual thing well.
 | **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
 | **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack or a song you add |
 
-All 30 accept **images and video**. Video re-renders every frame live and
+All 31 accept **images and video**. Video re-renders every frame live and
 exports with its audio, as **MP4** where the browser can record it (current
 Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
 Slit-Scan, Time Stack, Front Page cuts, Callouts draw-in, the Terminal cursor,
@@ -197,7 +198,7 @@ pixelforge/
 │   │   └── grid.js               # Grid sampling, Sobel, value noise, median cut (Linocut, Embroidery, Patent, Mosaic)
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
-│   │   └── <effect>.js           # One file per effect (30 total)
+│   │   └── <effect>.js           # One file per effect (31 total)
 │   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
