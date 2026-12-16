@@ -29,10 +29,26 @@
 
   const CHARSETS = {
     classic: ' .:-=+*#%@'.split(''),
+    dense: ' .\'`^",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$'.split(''),
     blocks: ' ░▒▓█'.split(''),
     minimal: ' .oO@'.split(''),
     typed: ' .,:;!+=coxX&#@'.split(''),
+    binary: ' 01'.split(''),
+    // Half-width katakana, sorted roughly from light to heavy strokes.
+    katakana: ' ･ｰﾉﾍｼﾂｿﾝｲｸｹｺｻﾀﾁﾃﾄﾅﾆﾇﾈﾊﾋﾌﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜｦｱｳｴｵｶｷｽｾ'.split(''),
   };
+  // Braille: every cell is a 2 x 4 grid of dots, so it draws at eight
+  // times the resolution of one-glyph-per-cell sets. U+2800 + dot bits.
+  const BRAILLE = Array.from({ length: 256 }, (_, i) => String.fromCharCode(0x2800 + i));
+  // Bit for the dot at (column, row) in a braille cell.
+  const BRAILLE_BIT = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]];
+  // 2 x 4 ordered-dither thresholds for the braille dots.
+  const BRAILLE_T = [[0.06, 0.56], [0.81, 0.31], [0.19, 0.69], [0.94, 0.44]];
+  // Line characters for edges, by gradient angle.
+  const EDGE_CHARS = ['-', '/', '|', '\\'];
+
+  // The last frame as plain text, for "Copy as text" / "Save as .txt".
+  let lastText = '';
 
   // Sixteen-color text-mode palette for the bulletin-board look.
   const ANSI16 = ['#000000', '#aa0000', '#00aa00', '#aa5500', '#0000aa', '#aa00aa', '#00aaaa', '#aaaaaa',
@@ -59,6 +75,18 @@
       chars.forEach((ch, i) => {
         if (ch === ' ') return;
         const bx = i * cell, by = r * cell;
+        const code = ch.charCodeAt(0);
+        if (code >= 0x2800 && code <= 0x28ff) {
+          // Braille drawn as dots: fonts vary wildly in braille spacing.
+          const bits = code - 0x2800, rr = Math.max(0.7, cell * 0.14);
+          for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 2; dx++) {
+            if (!(bits & BRAILLE_BIT[dy][dx])) continue;
+            x.beginPath();
+            x.arc(bx + cell * (0.3 + dx * 0.4), by + cell * (0.14 + dy * 0.24), rr, 0, Math.PI * 2);
+            x.fill();
+          }
+          return;
+        }
         if (SHADES[ch]) {
           const f = SHADES[ch];
           if (f === 1) { x.fillRect(bx, by, cell, cell); return; }
@@ -153,23 +181,76 @@
     const top = chrome ? 2 : 0, bottom = chrome ? 2 : 0;
     const rows = Math.max(1, lines - top - bottom);
 
-    // Average each character cell with the native scaler.
-    const tiny = PF.canvas.scratchCanvas(tinyCache, cols, rows);
+    // Average each character cell with the native scaler. Braille samples
+    // a 2 x 4 grid of dots per cell instead.
+    const braille = params.charset === 'braille';
+    const sx = braille ? 2 : 1, sy = braille ? 4 : 1;
+    const tw = cols * sx, th = rows * sy;
+    const tiny = PF.canvas.scratchCanvas(tinyCache, tw, th);
     const tctx = tiny.getContext('2d', { willReadFrequently: true });
     tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high';
-    tctx.clearRect(0, 0, cols, rows);
+    tctx.clearRect(0, 0, tw, th);
     // Cover-crop into the text area's aspect so nothing is squashed.
     const sW = source.videoWidth || source.width, sH = source.videoHeight || source.height;
     const aw = cols * cell, ah = rows * cell;
     const kk = Math.max(aw / sW, ah / sH), cw = aw / kk, ch = ah / kk;
-    tctx.drawImage(source, (sW - cw) / 2, (sH - ch) / 2, cw, ch, 0, 0, cols, rows);
-    const data = tctx.getImageData(0, 0, cols, rows).data;
+    tctx.drawImage(source, (sW - cw) / 2, (sH - ch) / 2, cw, ch, 0, 0, tw, th);
+    const fine = tctx.getImageData(0, 0, tw, th).data;
+    let data = fine;
+    if (braille) {
+      // Per-cell average color, for the color modes.
+      data = new Uint8ClampedArray(cols * rows * 4);
+      for (let gy = 0; gy < rows; gy++) for (let gx = 0; gx < cols; gx++) {
+        let r = 0, g = 0, b = 0;
+        for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 2; dx++) {
+          const i = ((gy * 4 + dy) * tw + gx * 2 + dx) * 4;
+          r += fine[i]; g += fine[i + 1]; b += fine[i + 2];
+        }
+        const o = (gy * cols + gx) * 4;
+        data[o] = r / 8; data[o + 1] = g / 8; data[o + 2] = b / 8; data[o + 3] = 255;
+      }
+    }
 
-    const chars = CHARSETS[params.charset] || CHARSETS.classic;
+    let chars = braille ? BRAILLE : params.charset === 'custom'
+      ? Array.from(String(params.customChars || ' .:-=+*#%@'))
+      : (CHARSETS[params.charset] || CHARSETS.classic);
+    if (chars.length < 2) chars = CHARSETS.classic;
     const n = chars.length;
     const L = new Float32Array(cols * rows);
     for (let j = 0, i = 0; j < L.length; j++, i += 4) L[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
     PF.fx.stretchTones(L, params.contrast / 100);
+    let Lf = null;
+    if (braille) {
+      Lf = new Float32Array(tw * th);
+      for (let j = 0, i = 0; j < Lf.length; j++, i += 4) Lf[j] = (fine[i] * 0.299 + fine[i + 1] * 0.587 + fine[i + 2] * 0.114) / 255;
+      PF.fx.stretchTones(Lf, params.contrast / 100);
+    }
+    /*
+     * Edge characters: where the picture has a clear edge, the cell gets a
+     * line character along it (- / | \) instead of a shade, the way hand
+     * ASCII artists draw outlines. The angle comes from a Sobel gradient
+     * on the cell grid; the edge runs perpendicular to the gradient.
+     */
+    const edgeIdx = new Int8Array(cols * rows).fill(-1);
+    const edgeAmt = (params.edges || 0) / 100;
+    if (edgeAmt > 0 && !braille && cols > 2 && rows > 2) {
+      const T = 0.8 - edgeAmt * 0.5;
+      for (let gy = 1; gy < rows - 1; gy++) for (let gx = 1; gx < cols - 1; gx++) {
+        const j = gy * cols + gx;
+        const a = L[j - cols - 1], b = L[j - cols], c = L[j - cols + 1];
+        const d = L[j - 1], f = L[j + 1];
+        const g = L[j + cols - 1], hh = L[j + cols], k = L[j + cols + 1];
+        const ex = (c + 2 * f + k) - (a + 2 * d + g);
+        const ey = (g + 2 * hh + k) - (a + 2 * b + c);
+        if (ex * ex + ey * ey < T * T) continue;
+        // Edge direction = gradient rotated 90 degrees, folded to 0..180.
+        let ang = Math.atan2(ey, ex) * 180 / Math.PI + 90;
+        ang = ((ang % 180) + 180) % 180;
+        // Screen y points down, so a rising edge (/) is near 135 degrees.
+        edgeIdx[j] = ang < 22.5 || ang >= 157.5 ? 0 : ang < 67.5 ? 3 : ang < 112.5 ? 2 : 1;
+      }
+    }
+    const atlasChars = edgeAmt > 0 && !braille ? chars.concat(EDGE_CHARS) : chars;
 
     // Ink rows of the atlas.
     const mode = params.colorMode;
@@ -188,7 +269,8 @@
       colorRows = [0.55, 0.8, 1].map((t) => mixHex(params.bg, params.ink, t));
     }
     const font = onPaper ? `700 ${Math.ceil(cell * 1.15)}px 'Courier New', Courier, monospace` : `${Math.ceil(cell * 1.12)}px ${FONT}`;
-    const A = buildAtlas(chars, colorRows, cell, font, [chars.join(''), colorRows.join(';'), cell, font].join('|'));
+    const A = buildAtlas(atlasChars, colorRows, cell, font, [atlasChars.join(''), colorRows.join(';'), cell, font].join('|'));
+    const textRows = [];
 
     // Background.
     ctx.save();
@@ -206,14 +288,30 @@
     const jitter = (params.jitter / 100) * cell * 0.18;
     for (let gy = 0; gy < rows; gy++) {
       const py = oy + (gy + top) * cell;
+      let line = '';
       // Typewriter lines drift a little as the platen advances.
       const lineDrift = jitter ? (PF.fx.hash(gy, 0, 41) - 0.5) * jitter * 1.4 : 0;
       for (let gx = 0; gx < cols; gx++) {
         const j = gy * cols + gx;
         let lum = L[j];
         if (params.invert) lum = 1 - lum;
-        const idx = Math.min(n - 1, Math.floor(lum * n));
-        if (chars[idx] === ' ') continue;
+        let idx;
+        if (braille) {
+          let bits = 0;
+          for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 2; dx++) {
+            let v = Lf[(gy * 4 + dy) * tw + gx * 2 + dx];
+            if (params.invert) v = 1 - v;
+            if (v > BRAILLE_T[dy][dx]) bits |= BRAILLE_BIT[dy][dx];
+          }
+          idx = bits;
+        } else if (edgeIdx[j] >= 0) {
+          idx = n + edgeIdx[j];
+        } else {
+          idx = Math.min(n - 1, Math.floor(lum * n));
+        }
+        const glyph = atlasChars[idx];
+        line += glyph;
+        if (glyph === ' ' || (braille && idx === 0)) continue;
         let row;
         if (mode === 'ansi 16') {
           const i = j * 4;
@@ -231,7 +329,7 @@
         } else if (onPaper) {
           row = Math.floor(PF.fx.hash(gx, gy, 13) * 4);
         } else {
-          row = idx >= n * 0.7 ? 2 : idx >= n * 0.4 ? 1 : 0;
+          row = idx >= n ? 2 : lum >= 0.7 ? 2 : lum >= 0.4 ? 1 : 0;
         }
         let px = ox + gx * cell, qy = py;
         if (jitter) {
@@ -243,7 +341,7 @@
         tx.drawImage(A, idx * cell, row * cell, cell, cell, px, qy, cell, cell);
         // Typewriter art builds its darkest tones by overstriking a second
         // character on the same spot.
-        if (onPaper && idx >= n * 0.7) {
+        if (onPaper && idx < n && idx >= n * 0.7) {
           const o2 = n - 1 - ((gx + gy) % 3);
           tx.drawImage(A, o2 * cell, ((row + 1) % 4) * cell, cell, cell, px + 1, qy, cell, cell);
         }
@@ -254,7 +352,9 @@
           tx.globalAlpha = 1;
         }
       }
+      textRows.push(line.replace(/\s+$/, ''));
     }
+    lastText = textRows.join('\n') + '\n';
 
     // Status line and prompt with a blinking cursor.
     if (chrome) {
@@ -311,12 +411,16 @@
     name: 'Terminal',
     tagline: 'ASCII art on a glowing phosphor CRT, a color BBS screen or a typewriter page.',
     accepts: ['image', 'video'],
+    // The current frame as plain text (the export menu offers copy / .txt).
+    textExport: () => lastText,
     // The cursor blinks, so stills keep redrawing while it is on.
     animated: (p) => !!p.cursor && !!p.prompt && p.screen !== 'paper',
     params: [
       { key: 'screen', label: 'Screen', type: 'select', options: ['crt', 'flat', 'paper'], default: 'crt' },
       { key: 'cellSize', label: 'Character size', type: 'range', min: 6, max: 28, step: 1, default: 10 },
-      { key: 'charset', label: 'Character set', type: 'select', options: ['classic', 'blocks', 'minimal', 'typed'], default: 'classic' },
+      { key: 'charset', label: 'Character set', type: 'select', options: ['classic', 'dense', 'blocks', 'braille', 'minimal', 'typed', 'binary', 'katakana', 'custom'], default: 'classic' },
+      { key: 'customChars', label: 'Custom characters (light to dark)', type: 'text', default: ' .:-=+*#%@', maxLength: 64 },
+      { key: 'edges', label: 'Edge characters', type: 'range', min: 0, max: 100, step: 5, default: 0 },
       { key: 'colorMode', label: 'Coloring', type: 'select', options: ['mono', 'ansi 16', 'source'], default: 'mono' },
       { key: 'ink', label: 'Phosphor / ink', type: 'color', default: '#41ff6e' },
       { key: 'bg', label: 'Background', type: 'color', default: '#041008' },
@@ -329,10 +433,13 @@
       { key: 'cursor', label: 'Blinking cursor', type: 'toggle', default: true },
     ],
     presets: {
-      'green phosphor': { screen: 'crt', cellSize: 10, charset: 'classic', colorMode: 'mono', ink: '#41ff6e', bg: '#041008', glow: 70, scanlines: 60, jitter: 0, contrast: 80, invert: false, prompt: '> view portrait.img', cursor: true },
-      'amber monitor':  { screen: 'crt', cellSize: 9, charset: 'classic', colorMode: 'mono', ink: '#ffb02e', bg: '#120800', glow: 75, scanlines: 70, jitter: 0, contrast: 80, invert: false, prompt: 'A> TYPE PORTRAIT.TXT', cursor: true },
-      'color bbs':      { screen: 'flat', cellSize: 10, charset: 'blocks', colorMode: 'ansi 16', ink: '#aaaaaa', bg: '#000000', glow: 25, scanlines: 30, jitter: 0, contrast: 70, invert: false, prompt: 'Press [ENTER] to continue...', cursor: true },
-      typewriter:       { screen: 'paper', cellSize: 9, charset: 'typed', colorMode: 'mono', ink: '#1d1a24', bg: '#efe8d6', glow: 0, scanlines: 0, jitter: 60, contrast: 100, invert: true, prompt: '', cursor: false },
+      'green phosphor': { screen: 'crt', cellSize: 10, charset: 'classic', colorMode: 'mono', ink: '#41ff6e', bg: '#041008', glow: 70, scanlines: 60, jitter: 0, contrast: 80, invert: false, prompt: '> view portrait.img', cursor: true, edges: 0 },
+      'amber monitor':  { screen: 'crt', cellSize: 9, charset: 'classic', colorMode: 'mono', ink: '#ffb02e', bg: '#120800', glow: 75, scanlines: 70, jitter: 0, contrast: 80, invert: false, prompt: 'A> TYPE PORTRAIT.TXT', cursor: true, edges: 0 },
+      'color bbs':      { screen: 'flat', cellSize: 10, charset: 'blocks', colorMode: 'ansi 16', ink: '#aaaaaa', bg: '#000000', glow: 25, scanlines: 30, jitter: 0, contrast: 70, invert: false, prompt: 'Press [ENTER] to continue...', cursor: true, edges: 0 },
+      typewriter:       { screen: 'paper', cellSize: 9, charset: 'typed', colorMode: 'mono', ink: '#1d1a24', bg: '#efe8d6', glow: 0, scanlines: 0, jitter: 60, contrast: 100, invert: true, prompt: '', cursor: false, edges: 0 },
+      'line art':       { screen: 'flat', cellSize: 9, charset: 'minimal', colorMode: 'mono', ink: '#15151a', bg: '#f6f3ea', glow: 0, scanlines: 0, jitter: 0, contrast: 60, invert: true, prompt: '', cursor: false, edges: 70 },
+      braille:          { screen: 'flat', cellSize: 8, charset: 'braille', colorMode: 'mono', ink: '#e9ecf2', bg: '#0d0f14', glow: 20, scanlines: 0, jitter: 0, contrast: 85, invert: false, prompt: '', cursor: false, edges: 0 },
+      'katakana neon':  { screen: 'crt', cellSize: 11, charset: 'katakana', colorMode: 'source', ink: '#5cf2ff', bg: '#05040c', glow: 80, scanlines: 40, jitter: 0, contrast: 85, invert: false, prompt: '', cursor: false, edges: 0 },
     },
     apply,
   });

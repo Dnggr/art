@@ -1337,11 +1337,30 @@ PF.Studio = (function () {
         m.appendChild(b);
         return b;
       };
+      // Effects that draw text (Terminal) can hand over the frame as text.
+      function textItems() {
+        if (typeof mod.textExport !== 'function') return;
+        const get = () => { const t = mod.textExport(); if (!t || !t.trim()) { PF.sketch.toast('No text in this frame yet.', { warn: true }); return null; } return t; };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          item(ic('copy') + '<span>Copy as text</span>', () => {
+            closeExportMenu();
+            const t = get(); if (!t) return;
+            navigator.clipboard.writeText(t).then(() => PF.sketch.toast('Copied the text art.'), () => PF.sketch.toast('Couldn’t copy: the browser blocked it.', { warn: true }));
+          });
+        }
+        item(ic('download') + '<span>Save as .txt</span>', () => {
+          closeExportMenu();
+          const t = get(); if (!t) return;
+          PF.download.blob(new Blob([t], { type: 'text/plain;charset=utf-8' }), `${fileBase()}.txt`);
+          PF.sketch.toast(`Saved ${fileBase()}.txt`);
+        });
+      }
       if (state.mediaType === 'video') {
         if (state.live) item(ic('download') + '<span>Record 5 seconds as GIF</span>', () => { closeExportMenu(); exportGif(5); });
         else item(ic('download') + `<span>Save as GIF (up to ${LIMITS.gifSeconds} s of the trim)</span>`, () => { closeExportMenu(); exportGif(LIMITS.gifSeconds); });
         item(ic('camera') + '<span>Save this frame as PNG</span>', () => { closeExportMenu(); saveFrame(); });
         if (canCopyImage) item(ic('copy') + '<span>Copy this frame</span>', () => { closeExportMenu(); copyImage(); });
+        textItems();
         if (!state.exportFeatureSupported) {
           const note = document.createElement('p'); note.className = 'menu-note';
           note.textContent = 'This browser can’t record video, so video export is off. Frames still work.';
@@ -1359,6 +1378,7 @@ PF.Studio = (function () {
         });
         const hr = document.createElement('hr'); m.appendChild(hr);
         if (canCopyImage) item(ic('copy') + '<span>Copy to clipboard</span>', () => { closeExportMenu(); copyImage(); });
+        textItems();
         if (isAnimated() && state.exportFeatureSupported) {
           const ext = videoExt().toUpperCase();
           if (state.music && isFinite(state.music.duration)) {
