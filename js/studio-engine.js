@@ -375,6 +375,9 @@ PF.Studio = (function () {
     }
 
     function isAnimated() {
+      return isMainAnimated() || !!(layers && layers.animated());
+    }
+    function isMainAnimated() {
       return typeof mod.animated === 'function' ? !!mod.animated(state.params) : !!mod.animated;
     }
 
@@ -387,22 +390,61 @@ PF.Studio = (function () {
       return localStorage.getItem('pf:light') === null || !Number.isFinite(v) ? 60 : Math.min(100, Math.max(0, v));
     })();
 
-    function renderOnce(timeMs) {
+    // PROBLEM: dragging a sticker shouldn't re-run a 100 ms effect on the
+    // picture underneath on every pointer move.
+    // SOLUTION: with layers present, the effect's output on a still is
+    // kept in `base`; a layers-only redraw copies it back and composites.
+    const base = {};
+    let baseValid = false;
+    let layers = null;
+
+    function renderOnce(timeMs, layersOnly) {
       if (!state.source) return;
       const ctx = refs.canvas.getContext('2d');
       const w = refs.canvas.width, h = refs.canvas.height;
-      info.isStatic = state.mediaType === 'image';
-      try {
-        const src = autoLight.apply(state.source, w, h, state.light / 100, state.mediaType === 'video', '');
-        mod.apply(ctx, src, w, h, state.params, timeMs != null ? timeMs : performance.now(), info);
-      } catch (err) {
-        // An effect throwing shouldn't kill the render loop for the session.
-        console.error('[PixelForge] effect "' + mod.id + '" threw during apply():', err);
+      const t = timeMs != null ? timeMs : performance.now();
+      const withLayers = !!(layers && layers.count());
+      const still = state.mediaType === 'image' && !isMainAnimated();
+      if (layersOnly && withLayers && still && baseValid && base.w === w && base.h === h) {
+        ctx.drawImage(base.canvas, 0, 0);
+      } else {
+        info.isStatic = state.mediaType === 'image';
+        try {
+          const src = autoLight.apply(state.source, w, h, state.light / 100, state.mediaType === 'video', '');
+          mod.apply(ctx, src, w, h, state.params, t, info);
+        } catch (err) {
+          // An effect throwing shouldn't kill the render loop for the session.
+          console.error('[PixelForge] effect "' + mod.id + '" threw during apply():', err);
+        }
+        baseValid = false;
+        if (withLayers && still) {
+          const b = PF.canvas.scratchCanvas(base, w, h).getContext('2d');
+          b.clearRect(0, 0, w, h);
+          b.drawImage(refs.canvas, 0, 0);
+          baseValid = true;
+        }
+      }
+      if (layers) {
+        ctx.save();
+        try { layers.composite(ctx, w, h, t, info.audio); }
+        catch (err) { console.error('[PixelForge] layers threw:', err); }
+        ctx.restore();
       }
     }
-    const scheduleRenderImage = PF.dom.rafThrottle(() => renderOnce());
+    let needFull = true;
+    const scheduleRenderImage = PF.dom.rafThrottle(() => {
+      const full = needFull;
+      needFull = false;
+      renderOnce(undefined, !full);
+    });
     function requestPreview() {
+      needFull = true;
       if (state.mediaType === 'image') scheduleRenderImage();
+    }
+    // Layer changes: on a still, only the layers are redrawn; video and
+    // animated stills redraw every frame anyway.
+    function requestLayers() {
+      if (state.mediaType === 'image' && !isAnimated()) scheduleRenderImage();
     }
 
     // --- Rail: controls built from the schema ------------------------------------------
@@ -810,6 +852,7 @@ PF.Studio = (function () {
       refs.rail.appendChild(controls);
 
       if (mod.pins) refs.rail.insertBefore(buildPinsRow(), controls);
+      if (layers) refs.rail.insertBefore(layers.section, controls);
 
       const foot = document.createElement('div'); foot.className = 'rail-foot';
       const reset = document.createElement('button');
@@ -894,6 +937,7 @@ PF.Studio = (function () {
     let pan = null;
     refs.viewport.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('.split-handle')) return;
+      if (layers && layers.pointerDown(e)) return;
       pan = { x: e.clientX, y: e.clientY, px: state.panX, py: state.panY, moved: false };
       refs.viewport.setPointerCapture(e.pointerId);
     });
@@ -1860,7 +1904,13 @@ PF.Studio = (function () {
       if (mod1 && k === 'y') { e.preventDefault(); restore(hist.redo()); return; }
       if (mod1 || e.altKey) return;
 
-      if (e.key === 'Escape') { closeExportMenu(); return; }
+      if (e.key === 'Escape') {
+        // Closing the menu is all Escape does then (it doesn't also drop
+        // the selected layer).
+        if (!refs.exportMenu.hidden) e.stopImmediatePropagation();
+        closeExportMenu();
+        return;
+      }
       if (e.key === '?') { openShortcuts(); return; }
       if (k === 'r') { randomize(); return; }
       if (!state.source) return;
@@ -1891,6 +1941,22 @@ PF.Studio = (function () {
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
+
+    // Layers: pictures, stickers and text on top, each with its own effect
+    // (js/utils/layers.js). Exports read the canvas, so they include them.
+    if (PF.Layers) {
+      layers = PF.Layers.create({
+        canvas: refs.canvas, artboard: refs.artboard,
+        mainId: mod.id, mainName: mod.name,
+        hasSource: () => !!state.source,
+        source: () => state.source,
+        isVideo: () => state.mediaType === 'video',
+        request: requestLayers,
+        // A layer's effect may start or stop animating: the export menu
+        // offers video/GIF for animated stills, so it is rebuilt.
+        onAnimated: () => { updateExportLabel(); requestPreview(); },
+      });
+    }
 
     // Image mode: the original only needs redrawing when the source
     // changes, which applySplit() already handles.

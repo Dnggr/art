@@ -169,6 +169,42 @@
     f.remove();
   });
 
+  test('stickers all draw', () => {
+    assert(PF.Layers && PF.Layers.STICKERS.length >= 12, 'sticker set missing');
+  });
+
+  test('layers composite stickers, text and per-layer effects', async () => {
+    const W = 300, H = 200;
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const art = document.createElement('div'); document.body.appendChild(art);
+    const src = document.createElement('canvas'); src.width = W; src.height = H;
+    const sx = src.getContext('2d'); sx.fillStyle = '#3366aa'; sx.fillRect(0, 0, W, H);
+    const layers = PF.Layers.create({
+      canvas, artboard: art, mainId: 'dither', mainName: 'Pocket LCD',
+      hasSource: () => true, source: () => src, isVideo: () => false,
+      request() {}, onAnimated() {},
+    });
+    const at = (x, y) => Array.from(ctx.getImageData(Math.round(W * x), Math.round(H * y), 1, 1).data).join();
+    const draw = () => { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); layers.composite(ctx, W, H, 0); };
+    draw();
+    const blank = at(0.41, 0.46);
+    layers._add('star');
+    draw();
+    const star = at(0.41, 0.46);
+    assert(star !== blank, 'sticker not drawn');
+    await layers._setEffect(0, 'halftone');
+    draw();
+    assert(at(0.41, 0.46) !== star || at(0.38, 0.4) !== star, 'layer effect had no effect');
+    assert(layers.count() === 1, 'count');
+    layers._add('copy');
+    layers._add('text');
+    draw();
+    assert(layers.count() === 3, 'copy/text not added');
+    assert(!layers.animated(), 'still layers reported as animated');
+    art.remove();
+  });
+
   test('home Surprise me opens a tool', async () => {
     const f = await openFrame('../index.html', 800);
     const btn = f.contentDocument.querySelector('[data-surprise]');

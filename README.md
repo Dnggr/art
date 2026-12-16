@@ -114,6 +114,7 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Phone layout** | On a phone the toolbar packs into two rows and the picture sticks to the top of the screen while the settings scroll underneath, so you always see what a slider does |
 | **Soundtrack** | On tools that react to sound, add a song. It loops with the play button and is mixed into recorded clips. |
 | **Auto light** | Runs before every effect. Dark or flat shots (night clips, dim-room selfies) are stretched to the full brightness range and their midtones lifted, so effects that work from brightness don't come out black or empty. Well-exposed photos pass through almost unchanged. Video re-measures every few frames and eases between values, so it never flickers. One slider at the top of the rail, remembered per device; 0 turns it off. |
+| **Layers** | Stack more on top of the main picture: **Picture** (another image from your device), **Sticker** (16 drawn stickers plus emoji), **Text** (five letterings, any color) or **Copy** (the main picture again, cut into a circle; on a video it follows the video, picture-in-picture). Each layer can take any other tool's effect, with that tool's presets, a Shuffle button, all its settings and an effect-strength slider, so a Riso print can carry a ballpoint-sketched inset and a halftoned sticker. Drag a layer on the canvas to move it; the yellow corner handle resizes and turns it (Shift: resize only); the × removes it. Size, rotation, opacity, blend mode, circle or rounded crop, a die-cut sticker edge in any color, shadow and mirror are in the rail, with show/hide, forward/backward, duplicate and center. Arrow keys nudge the selected layer, Delete removes it, Esc deselects. Exports (PNG, GIF, video) include the layers. A layer's effect runs once and is cached, so moving it never re-runs anything; tools that need motion (Slit-Scan, Time Stack, PulseSync, Blob Track) aren't offered on layers. Layers aren't part of undo, and stay on this page (switching tools starts without them). |
 | **Video clips** | On narrow screens the video bar stays pinned to the bottom of the screen. Speed chips (0.25×, 0.5×, 1×, 2×) and clip-length chips (1–5 s, or Full) over a filmstrip of the video. A new video opens as a 5-second clip; drag the window along the filmstrip to pick the part, drag its edges to fine-tune, or use the arrow keys (Shift for whole seconds). Lengths are output seconds, so a 5 s clip at 2× uses 10 s of the video and at 0.25× uses 1.25 s. Only the clip loops and exports, at the chosen speed. |
 | **Shortcuts** | Press <kbd>?</kbd> for the full list |
 
@@ -193,11 +194,12 @@ pixelforge/
 │   │   ├── gif.js                # Animated GIF encoder: global median-cut palette + LZW
 │   │   ├── fx.js                 # Shared effect helpers: seeded RNG and hash, color ramps, cached pixel reads, frame history, AutoLight, tone stretch
 │   │   ├── roll.js               # PF.rollParams: preset-aware Randomize (pure, tested)
+│   │   ├── layers.js             # PF.Layers: pictures, stickers and text on top, each with any tool's effect (loaded on demand)
 │   │   └── grid.js               # Grid sampling, Sobel, value noise, median cut (Linocut, Embroidery, Patent, Mosaic)
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
 │   │   └── <effect>.js           # One file per effect (29 total)
-│   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
+│   ├── studio-engine.js          # THE shared editor: upload, rail, layers, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
     └── <effect-id>/index.html    # Loads the engine + one effect module, calls mount()
