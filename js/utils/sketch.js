@@ -82,7 +82,7 @@ PF.sketch = (function () {
   /**
    * A deterministic little landscape: gradient sky, sun with rays, layered
    * hills, a house, and a hand-lettered word. It has smooth gradients (for
-   * halftone/dither/recolor), hard edges (for blocks/ASCII/pointerfill),
+   * halftone/dither/recolor), hard edges (for blocks/ASCII),
    * and bright spots (for blobtrace), so every effect has something to bite.
    * Drawn with a seeded jitter so lines look hand-drawn but come out
    * identical every time.

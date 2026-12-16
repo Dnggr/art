@@ -122,7 +122,7 @@ PF.fx = (function () {
   /**
    * AutoLight: balances dark or flat footage before an effect sees it.
    *
-   * PROBLEM: most effects threshold or map brightness (ASCII, PointerFill,
+   * PROBLEM: most effects threshold or map brightness (ASCII, Engraving,
    * Sketch, Contour, Halftone...). A phone clip shot in a dim room only
    * uses the bottom third of the range, so those effects come out black
    * or empty even though the picture is fine to the eye.
@@ -191,7 +191,7 @@ PF.fx = (function () {
   /**
    * Stretches an array of 0..1 tones in place so its 2nd..98th percentile
    * fills the range. For effects that turn tone into size or density
-   * (ASCII, PointerFill): without it a dim frame uses only the smallest
+   * (ASCII, Patent Drawing): without it a dim frame uses only the smallest
    * glyphs and reads as noise on a dark background. `amount` 0..1 blends
    * with the untouched tones.
    */

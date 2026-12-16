@@ -2,7 +2,7 @@
 
 **Turn your photos and videos into niche art.**
 
-Thirty-one free, browser-based tools, each one a specific niche art form:
+Twenty-eight free, browser-based tools, each one a specific niche art form:
 risograph zines, ballpoint notebook doodles, sumi-e ink wash, cyanotype sun
 prints, linocuts, embroidered patches, patent drawings, mosaic floors,
 cross-stitch, stained glass, copperplate engravings, VHS tape, CCTV footage,
@@ -34,15 +34,12 @@ editor. Every tool does one visual thing well.
 | **Trail Map** | Printed hiking map: smooth brown contours with every fifth line bolder and labelled with its elevation, green-to-tan elevation tint, a dashed trail climbing to a summit marker, grid ticks, north arrow and scale bar. Also nautical chart (coastline, depth soundings, compass rose), neon night topo and blueprint survey. |
 | **Pocket LCD** | Low-res dithered screens in their own housings: a 4-shade green handheld LCD with pixel gaps and ghosting, a 1-bit desktop window, a four-color monitor with scanlines, and e-ink. Bayer or Floyd–Steinberg, adjustable screen width, levels and contrast. |
 | **Terminal** | ASCII art on a phosphor CRT: glow, scanlines, rounded tube, status line, editable prompt and a blinking cursor. Amber monitor, a 16-color BBS screen, and a typewriter page (Courier ink with jitter, uneven ink and overstrikes). Characters are stamped from a cached glyph atlas, with a contrast stretch for dim shots. |
-| **Spreadsheet** | Turns the picture into a filled-in spreadsheet: every cell is a pixel, with column letters, row numbers and a selection box. *Source colors* builds a palette of 2–24 colors from your own picture (median cut); the other palettes are office chart, heatmap, green screen and pastel. Size is set in rows, so detail doesn't depend on resolution. Cells can show their hex value or a number. |
-| **Front Page** | Puts your picture on a newspaper front page with masthead, headline, columns and an issue price, in nine languages (including Japanese, Korean, Arabic right-to-left and Hindi). It can cut between languages on a beat for a match-cut loop. Type your own masthead and headline. |
 | **Callouts** | Numbered markers on the parts of your picture. The default look is a cyberpunk HUD: the picture is graded through a dark-to-neon ramp (driven by the three color pickers) with a red/blue channel split, scanlines and a vignette; glowing lines run to clipped number tags (01 02 03), points get targeting brackets that pulse on video, and tags flicker now and then. Tap the picture to place up to 12 points (tap again to remove), or let it pick the most detailed spots and follow them on video. Presets: neon hud, acid signal (animated), blackout, plus the printed looks: museum plate, blueprint, hand notes and reel intro. Names are optional (beside the numbers or in a key). |
-| **Cursor Art** | The picture rebuilt from tiny 1-bit mouse pointers that size by tone and turn to follow edges, inside a retro desktop window (title bar, menus, status bar with the pointer count) on a teal desktop. Also hourglass *loading*, green block *terminal cursor*, and the old plain field. Shade or hard mask (Otsu) fill. |
 | **Cyanotype** | Antique photo processes: Prussian-blue sun print in a brushed patch of emulsion with streaky edges, cold-press paper texture and age stains; van dyke brown; albumen sepia in an oval card mount. *Toned duotone* keeps the old two-color gradient map with optional hue drift. |
 | **Linocut** | Carved relief print: deep shadows stay solid ink, highlights are cut to bare paper, and mid-tones become gouge lines whose width follows the tone and whose direction follows the shapes. Mottled ink, paper fibre, and a pencil edition number, title and signature under the image. Also *two-color* (an off-register key block), *woodcut* (cuts along a wavy grain) and *gold on navy*. |
 | **Engraving** | Intaglio print from a copper plate: burin lines that swell in the shadows and taper to hairlines in the lights, bent over the forms like an engraved banknote portrait, with a second and third set crossing in the darks. Plate mark pressed into cream paper, a thin wiped film of plate tone and an italic title. Also *banknote* (fine green lines in an oval vignette), *etching* (wandering needle lines), *mezzotint* (velvet burr burnished toward the light) and *red etching*. |
 | **Embroidery Patch** | Sewn patch: the picture reduced to a few thread colors, each region filled with satin stitches at that thread's own angle, with gap shadows, sheen and dark outline stitching where colors meet. Round, shield or square with a merrowed border on twill, denim, linen or felt; also a *hoop sampler* in a wooden hoop and fuzzy *varsity chenille*. |
-| **Patent Drawing** | An old patent figure: ink outlines and stippled shading on an aged, ruled sheet with a title, date, "FIG. 1", an inventor line and numbered reference leader lines (10, 12, 14...) pointing at the busiest parts. Also *blueprint*, a crisp *technical manual* page and a sepia *da Vinci notebook* with mirror-written notes. |
+| **Patent Drawing** | An old patent figure: clean pen outlines found with an extended difference-of-Gaussians (one line per edge, even on soft photos), shading as stipple dots or ruled 45° lines (the patent-office convention), on an aged ruled sheet with a title, date, "FIG. 1" and numbered reference leader lines (10, 12, 14...) pointing at the busiest parts. Also *ruled shading*, *blueprint* and a crisp *technical manual* page. |
 
 **Pixels and glitches**
 
@@ -70,10 +67,10 @@ editor. Every tool does one visual thing well.
 | **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
 | **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack or a song you add |
 
-All 31 accept **images and video**. Video re-renders every frame live and
+All 28 accept **images and video**. Video re-renders every frame live and
 exports with its audio, as **MP4** where the browser can record it (current
 Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
-Slit-Scan, Time Stack, Front Page cuts, Callouts draw-in, the Terminal cursor,
+Slit-Scan, Time Stack, Callouts draw-in, the Terminal cursor,
 pop panels on Contact Sheet, drifting Stained Glass or Trail Map, flowing Acid Poster, Droste zoom, Cyanotype hue drift or the
 Toy Camera wave blur) also run live on still images, and you can record those
 as a 6-second clip.
@@ -114,7 +111,6 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **GIF** | Video, animated stills and the live camera can also be saved as a looping GIF (10 fps, up to 400px, up to 10 s), encoded in the browser with one shared 256-color palette so colors don't shimmer between frames |
 | **Phone layout** | On a phone the toolbar packs into two rows and the picture sticks to the top of the screen while the settings scroll underneath, so you always see what a slider does |
 | **Soundtrack** | On tools that react to sound, add a song. It loops with the play button and is mixed into recorded clips. |
-| **Text** | Tools with words (Front Page) get plain text boxes, and every edit is undoable like any other setting |
 | **Auto light** | Runs before every effect. Dark or flat shots (night clips, dim-room selfies) are stretched to the full brightness range and their midtones lifted, so effects that work from brightness don't come out black or empty. Well-exposed photos pass through almost unchanged. Video re-measures every few frames and eases between values, so it never flickers. One slider at the top of the rail, remembered per device; 0 turns it off. |
 | **Trim video** | Playhead plus trim in/out sliders. Only the trimmed range loops and exports. |
 | **Shortcuts** | Press <kbd>?</kbd> for the full list |
@@ -198,7 +194,7 @@ pixelforge/
 │   │   └── grid.js               # Grid sampling, Sobel, value noise, median cut (Linocut, Embroidery, Patent, Mosaic)
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
-│   │   └── <effect>.js           # One file per effect (31 total)
+│   │   └── <effect>.js           # One file per effect (28 total)
 │   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
@@ -293,7 +289,6 @@ A typical slider/select/color/toggle effect needs no changes to `studio-engine.j
 - **GIFs are big and limited to 256 colors.** Grainy or noisy looks (VHS, Toy Camera, Riso Print, Ink Wash) compress poorly: a 10-second clip can reach 5–8 MB. MP4 is far smaller if the destination accepts it.
 - **Auto light adds one pixel read per frame** (a few milliseconds at the 720px video cap). Set it to 0 if you want the raw source, or if an effect is already struggling for frame rate.
 - **MP4 audio is whatever the browser records.** Chrome may put Opus audio inside the MP4, which some phone galleries and older players won't play. If a clip plays silent somewhere, open it in a browser or VLC, or re-export from Safari, which records AAC.
-- **Front Page uses your system's fonts for non-Latin scripts.** Japanese, Korean, Russian, Arabic and Hindi copy render in whatever serif font your device has for that script, so the look varies between machines.
 - **Recording with a song plays the song in real time**, so a 30-second clip takes 30 seconds to record. The browser tab needs to stay visible while it records.
 - **The tool switcher carries images, not videos.** A video's object URL dies with the page, so after switching you'll need to reopen the clip. Very large images that exceed the browser's `sessionStorage` quota fall back to a high-quality JPEG handoff, or aren't carried over at all.
 - **BlobTrace is not real computer-vision blob detection** (no SIFT, optical flow or similar). It's a lightweight approximation (coarse-grid local-contrast scoring plus greedy point selection), chosen because it's cheap enough to rerun on every video frame. See `effects/blobtrace.js`.

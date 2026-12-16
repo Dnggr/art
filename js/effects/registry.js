@@ -19,7 +19,7 @@ PF.Effects = {
   // Tool groups, in display order. Shared by the home page sections and
   // the editor's tool switcher, so a tool always sits in the same place.
   GROUPS: [
-    { name: 'Print and paper', ids: ['halftone', 'sketch', 'brushwork', 'contour', 'dither', 'ascii', 'spreadsheet', 'frontpage', 'callouts', 'pointerfill', 'recolor', 'linocut', 'engraving', 'embroidery', 'patent'] },
+    { name: 'Print and paper', ids: ['halftone', 'sketch', 'brushwork', 'contour', 'dither', 'ascii', 'callouts', 'recolor', 'linocut', 'engraving', 'embroidery', 'patent'] },
     { name: 'Pixels and glitches', ids: ['glitch', 'burnout', 'pixelsort', 'gridsplit', 'cells', 'blocks', 'blobtrace', 'mosaic'] },
     { name: 'Lenses, time and rhythm', ids: ['lens', 'kaleidoscope', 'droste', 'glass', 'blur-studio', 'slitscan', 'timestack', 'pulsesync'] },
   ],
@@ -34,10 +34,7 @@ PF.Effects = {
     'contour': 'Trail Map',
     'dither': 'Pocket LCD',
     'ascii': 'Terminal',
-    'spreadsheet': 'Spreadsheet',
-    'frontpage': 'Front Page',
     'callouts': 'Callouts',
-    'pointerfill': 'Cursor Art',
     'recolor': 'Cyanotype',
     'glitch': 'VHS',
     'burnout': 'Burnout',
