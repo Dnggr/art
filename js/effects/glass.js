@@ -127,49 +127,67 @@
   }
 
   // --- Glass blocks -------------------------------------------------------------------
-  function blockAxis(n, B, grout, refr, hl, idx, mul, add, isRow) {
+  // Each brick is a pillow lens: it looks at a patch WIDER than itself
+  // (spread > 1), magnified in the middle and squeezed towards the rim
+  // (the cubic), so every brick holds its own small, bent view of the scene
+  // instead of one flat color. frac[] keeps the position inside the brick
+  // for the wavy pressed pattern and the bevel.
+  function blockAxis(n, B, grout, refr, hl, idx, mul, add, frac, isRow) {
     const off = isRow ? B * 0.5 : B * 0.25;
+    const spread = 1 + refr * 1.2;
+    const lin = Math.max(0.15, 1 - refr * 1.05);
     for (let i = 0; i < n; i++) {
       const t = (i + off) / B;
       const cell = Math.floor(t);
       const f = t - cell;
       const c = (cell + 0.5) * B - off;
       const u = f * 2 - 1;
-      const m = (1 - refr * 2.3) + refr * 0.7 * u * u;
-      let s = Math.round(c + u * (B / 2) * m);
+      const bend = lin * u + (1 - lin) * u * u * u;
+      let s = Math.round(c + bend * (B / 2) * spread);
       idx[i] = s < 0 ? 0 : s > n - 1 ? n - 1 : s;
+      frac[i] = f;
       const gEdge = Math.min(f, 1 - f) * B;
       if (gEdge < grout) { mul[i] = -1; add[i] = 0; continue; }
-      // Bevel: lit edge on the top/left, shaded edge bottom/right.
-      const bevel = Math.max(0, 1 - (gEdge - grout) / (B * 0.12));
-      mul[i] = 1 - hl * 0.25 * Math.pow(Math.abs(u), 4);
-      add[i] = hl * (f < 0.5 ? 55 : -45) * bevel + hl * 30 * Math.exp(-(((f - 0.3) / 0.08) ** 2));
+      // Rounded rim: lit on the top/left, in shadow bottom/right, and the
+      // glass gets darker and greener toward the rim where it is thicker.
+      const e = (gEdge - grout) / (B * 0.16);
+      const bevel = e < 1 ? 1 - e : 0;
+      const a = Math.abs(u);
+      mul[i] = 1 - hl * 0.35 * a * a * a * a;
+      add[i] = hl * (f < 0.5 ? 70 : -60) * bevel * bevel
+             + hl * 26 * Math.exp(-(((f - 0.28) / 0.07) ** 2));
     }
   }
 
   function renderBlocks(dst, buf, rw, rh, params, scale, luts) {
     const B = Math.max(12, params.fluteWidth * 2.2 * scale);
-    const grout = Math.max(1.5, B * 0.045);
+    const grout = Math.max(2, B * 0.06);
     const refr = params.refraction / 100, hl = params.highlights / 100;
-    const sx = new Int32Array(rw), mx = new Float32Array(rw), ax = new Float32Array(rw);
-    const sy = new Int32Array(rh), my = new Float32Array(rh), ay = new Float32Array(rh);
-    blockAxis(rw, B, grout, refr, hl, sx, mx, ax, false);
-    blockAxis(rh, B, grout, refr, hl, sy, my, ay, true);
+    const sx = new Int32Array(rw), mx = new Float32Array(rw), ax = new Float32Array(rw), fx = new Float32Array(rw);
+    const sy = new Int32Array(rh), my = new Float32Array(rh), ay = new Float32Array(rh), fy = new Float32Array(rh);
+    blockAxis(rw, B, grout, refr, hl, sx, mx, ax, fx, false);
+    blockAxis(rh, B, grout, refr, hl, sy, my, ay, fy, true);
+    // Pressed wave pattern: rows wobble sideways with the height in the
+    // brick, columns wobble with the width -- the classic "wavy" glass block.
+    const amp = refr * B * 0.14;
+    const wx = new Int32Array(rh), wy = new Int32Array(rw);
+    for (let y = 0; y < rh; y++) wx[y] = Math.round(Math.sin(fy[y] * Math.PI * 4) * amp);
+    for (let x = 0; x < rw; x++) wy[x] = Math.round(Math.sin(fx[x] * Math.PI * 4) * amp * 0.6);
     const LR = luts[0], LG = luts[1], LB = luts[2];
     const mortar = PF.fx.hexToRgb(params.paper);
     for (let y = 0; y < rh; y++) {
-      const srow = sy[y] * rw, drow = y * rw;
+      const drow = y * rw, wxy = wx[y];
       for (let x = 0; x < rw; x++) {
         const di = (drow + x) * 4;
         if (mx[x] < 0 || my[y] < 0) {
-          const n = (PF.fx.hash(x, y, 5) - 0.5) * 18 - 14;
+          // Mortar: grainy, with a soft shadow line where it meets the glass.
+          const n = (PF.fx.hash(x, y, 5) - 0.5) * 22 - 18;
           dst[di] = mortar[0] + n; dst[di + 1] = mortar[1] + n; dst[di + 2] = mortar[2] + n; dst[di + 3] = 255;
           continue;
         }
-        // A faint ripple inside each brick so it doesn't look like a clean mosaic.
-        const rip = Math.round(Math.sin((x + y) * 0.09) * refr * 2 * scale);
-        let xx = sx[x] + rip; xx = xx < 0 ? 0 : xx >= rw ? rw - 1 : xx;
-        const si = (srow + xx) * 4;
+        let xx = sx[x] + wxy; xx = xx < 0 ? 0 : xx >= rw ? rw - 1 : xx;
+        let yy = sy[y] + wy[x]; yy = yy < 0 ? 0 : yy >= rh ? rh - 1 : yy;
+        const si = (yy * rw + xx) * 4;
         const mul = mx[x] * my[y], add = ax[x] + ay[y];
         dst[di] = LR[(buf[si] * mul + add + 256) | 0];
         dst[di + 1] = LG[(buf[si + 1] * mul + add + 256) | 0];

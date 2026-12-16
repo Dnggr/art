@@ -235,13 +235,25 @@
         let t = (W[i] * (0.55 + 0.45 * fd) + wob[i] - empty) / (1 - empty);
         let ink = 0;
         if (t > 0) {
+          // Steeper curve: mid-tones stay pale, so most of the sheet is
+          // paper and only the real darks carry heavy ink.
+          t = Math.pow(t, 1.2);
           if (t > 0.999) t = 0.999;
           const q = t * levels, lev = Math.floor(q), f = q - lev;
           // Soft step up into the next wash, a darker rim where it pooled,
           // and a lighter middle where the water spread the pigment.
           const step = f < 0.1 ? f / 0.1 : 1;
           const lo = DIL[lev], hi = DIL[lev + 1];
-          ink = lo + (hi - lo) * step * (1 - f * 0.25) + (f < 0.22 ? (1 - f / 0.22) * 0.07 * step : 0);
+          const stepped = lo + (hi - lo) * step * (1 - f * 0.25) + (f < 0.22 ? (1 - f / 0.22) * 0.07 * step : 0);
+          // Wet-on-wet: inside a wash the pigment still grades toward the
+          // next dilution instead of sitting flat (flat bands read as
+          // posterized camouflage on photos).
+          const graded = lo + (hi - lo) * (f * f * (3 - 2 * f));
+          ink = stepped * 0.55 + graded * 0.45;
+          // The outermost pale wash feathers into the paper.
+          if (lev === 0) ink *= Math.min(1, q / 0.35);
+          // Granulation: pigment settles into the paper's texture.
+          ink *= 0.9 + (paper[p + 3] / 255 - 0.5) * 0.35 + (wob[i] * 3) * 0.05;
           // Fibres soak up the wash.
           ink *= 0.88 + paper[p + 3] * (0.3 / 255);
         }
