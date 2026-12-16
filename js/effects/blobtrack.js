@@ -362,7 +362,7 @@
       { key: 'links', label: 'Links', type: 'select', options: ['chain', 'web', 'none'], default: 'chain' },
       { key: 'labels', label: 'Labels', type: 'select', options: ['id + position', 'id', 'none'], default: 'id + position' },
       { key: 'backdrop', label: 'Backdrop', type: 'select', options: ['mono', 'original', 'dim', 'thermal', 'night'], default: 'mono' },
-      { key: 'targetsInColor', label: 'Targets in color', type: 'toggle', default: true },
+      { key: 'targetsInColor', label: 'Targets in color', type: 'toggle', default: true, showIf: (p) => p.backdrop !== 'original' },
       { key: 'trails', label: 'Trails (video)', type: 'toggle', default: true },
       { key: 'hud', label: 'Readout', type: 'toggle', default: true },
       { key: 'color', label: 'Marker color', type: 'color', default: '#f4f4f0' },

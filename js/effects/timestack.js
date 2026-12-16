@@ -73,7 +73,7 @@
       { key: 'style', label: 'Style', type: 'select', options: ['solid', 'slices', 'trails'], default: 'solid' },
       { key: 'shade', label: 'Depth shading', type: 'range', min: 0, max: 100, step: 1, default: 45 },
       { key: 'background', label: 'Background', type: 'color', default: '#15141a' },
-      { key: 'edgeColor', label: 'Edges', type: 'color', default: '#fcfcf7' },
+      { key: 'edgeColor', label: 'Edges', type: 'color', default: '#fcfcf7', showIf: (p) => !!p.edges },
       { key: 'edges', label: 'Draw edges', type: 'toggle', default: true },
       { key: 'motion', label: 'Motion for still images', type: 'range', min: 0, max: 100, step: 1, default: 50 },
     ],

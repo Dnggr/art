@@ -475,6 +475,10 @@ body { overflow: hidden; }
   .rail { border-left: none; border-top: 2px solid var(--graphite); }
   .hud-info { display: none; }
   #export-label { font-size: var(--text-sm); }
+  /* The video controls stay pinned to the bottom of the screen, so play
+     and the clip trimmer are reachable without scrolling past every
+     setting. */
+  .timeline { position: sticky; bottom: 0; z-index: 11; box-shadow: 0 -6px 14px rgba(30, 28, 25, 0.12); }
 }
 
 /* --- Phone: picture stays in view while you adjust ------------------------------------
@@ -504,6 +508,19 @@ body { overflow: hidden; }
   .dropzone { padding: var(--space-5) var(--space-4); }
   .hud { transform: scale(0.85); transform-origin: left bottom; }
   .rail { border-top: none; }
+  /* Compact video bar: speed and length chips share one row that scrolls
+     sideways instead of wrapping into three. */
+  .timeline { padding: var(--space-2) var(--space-3) var(--space-2); }
+  .timeline-row { gap: var(--space-2); margin-bottom: 6px; }
+  .timeline-readout { min-width: 0; font-size: var(--text-sm); }
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .timeline { min-width: 0; }
+  .clip-row { min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .clip-row::-webkit-scrollbar { display: none; }
+  .clip-row .chip-row { flex-wrap: nowrap; }
+  .clip-row .chip { padding: 2px 8px 3px; }
+  .clip-row .timeline-readout { margin-left: var(--space-2); white-space: nowrap; }
+  .trimmer { height: 38px; margin-top: 4px; }
 }
 
 /* Touch screens: there is no drag-and-drop or keyboard paste to advertise. */

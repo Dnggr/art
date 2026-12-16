@@ -413,7 +413,7 @@
       { key: 'bare', label: 'Leave pale areas bare', type: 'range', min: 0, max: 40, step: 1, default: 6 },
       { key: 'border', label: 'Border', type: 'select', options: ['margin', 'hoop', 'none'], default: 'margin' },
       { key: 'fabric', label: 'Fabric / board', type: 'color', default: '#efe8d6' },
-      { key: 'backdrop', label: 'Behind the hoop', type: 'color', default: '#5a4a3c' },
+      { key: 'backdrop', label: 'Behind the hoop', type: 'color', default: '#5a4a3c', showIf: (p) => p.border === 'hoop' },
     ],
     presets: {
       'cross-stitch': { mode: 'cross-stitch', cellSize: 10, colors: 18, vivid: 25, shine: 60, bare: 6, border: 'margin', fabric: '#efe8d6', backdrop: '#5a4a3c' },

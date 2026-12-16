@@ -114,7 +114,7 @@ Every tool page shares one editor, built from the effect's settings schema:
 | **Phone layout** | On a phone the toolbar packs into two rows and the picture sticks to the top of the screen while the settings scroll underneath, so you always see what a slider does |
 | **Soundtrack** | On tools that react to sound, add a song. It loops with the play button and is mixed into recorded clips. |
 | **Auto light** | Runs before every effect. Dark or flat shots (night clips, dim-room selfies) are stretched to the full brightness range and their midtones lifted, so effects that work from brightness don't come out black or empty. Well-exposed photos pass through almost unchanged. Video re-measures every few frames and eases between values, so it never flickers. One slider at the top of the rail, remembered per device; 0 turns it off. |
-| **Video clips** | Speed chips (0.25×, 0.5×, 1×, 2×) and clip-length chips (1–5 s, or Full) over a filmstrip of the video. A new video opens as a 5-second clip; drag the window along the filmstrip to pick the part, drag its edges to fine-tune, or use the arrow keys (Shift for whole seconds). Lengths are output seconds, so a 5 s clip at 2× uses 10 s of the video and at 0.25× uses 1.25 s. Only the clip loops and exports, at the chosen speed. |
+| **Video clips** | On narrow screens the video bar stays pinned to the bottom of the screen. Speed chips (0.25×, 0.5×, 1×, 2×) and clip-length chips (1–5 s, or Full) over a filmstrip of the video. A new video opens as a 5-second clip; drag the window along the filmstrip to pick the part, drag its edges to fine-tune, or use the arrow keys (Shift for whole seconds). Lengths are output seconds, so a 5 s clip at 2× uses 10 s of the video and at 0.25× uses 1.25 s. Only the clip loops and exports, at the chosen speed. |
 | **Shortcuts** | Press <kbd>?</kbd> for the full list |
 
 ## Design: a sketchbook, not a dashboard
@@ -245,9 +245,14 @@ Optional schema fields:
 | `note` | A short how-to shown as a sticky note at the top of the settings rail |
 | `pins` | `{ key, max, map(nx, ny, w, h, params) }`. Taps on the picture add or remove points, stored in the hidden text param `key` as `"x,y;x,y"`, so undo, share links and remembered settings cover them. `map` turns a tap's position on the canvas (0–1) into a position on the picture, or `null` if the tap missed it. The rail gets a "points placed / Remove last / Clear points" row. |
 | `demo` | Settings used only for the home-page preview (for example, to place pins on the doodle) |
+| `textExport` | `() => string`. The current frame as plain text; the export menu adds *Copy as text* and *Save as .txt* (Terminal uses it) |
 
 A param with `hidden: true` is kept in settings, undo and share links but
 gets no control in the rail.
+A param with `showIf: (params) => boolean` gets a control that is only shown
+while that returns true, for settings that only apply in one mode (custom
+characters only for the custom set, wave frequency only for the wave blur).
+Its value is kept either way.
 
 `info.isStatic` is `true` for still images, which lets time-based effects
 like Slit-Scan and Time Stack supply their own motion.

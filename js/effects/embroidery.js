@@ -257,8 +257,8 @@
       { key: 'stitch', label: 'Stitch size', type: 'range', min: 3, max: 16, step: 0.5, default: 7 },
       { key: 'outline', label: 'Outline stitching', type: 'toggle', default: true },
       { key: 'sheen', label: 'Thread sheen', type: 'range', min: 0, max: 100, step: 1, default: 60 },
-      { key: 'border', label: 'Border width', type: 'range', min: 4, max: 30, step: 1, default: 14 },
-      { key: 'borderColor', label: 'Border thread', type: 'color', default: '#e8c547' },
+      { key: 'border', label: 'Border width', type: 'range', min: 4, max: 30, step: 1, default: 14, showIf: (p) => p.shape !== 'none' },
+      { key: 'borderColor', label: 'Border thread', type: 'color', default: '#e8c547', showIf: (p) => p.shape !== 'none' },
     ],
     presets: {
       'round patch':      { shape: 'round patch', thread: 'satin', fabric: 'twill', borderColor: '#e8c547', colors: 7 },

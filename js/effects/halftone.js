@@ -276,8 +276,8 @@
     params: [
       { key: 'inks', label: 'Ink layers', type: 'range', min: 1, max: 3, step: 1, default: 2 },
       { key: 'inkA', label: 'First ink', type: 'color', default: '#ff48b0' },
-      { key: 'inkB', label: 'Second ink', type: 'color', default: '#0078bf' },
-      { key: 'inkC', label: 'Third ink', type: 'color', default: '#ffe800' },
+      { key: 'inkB', label: 'Second ink', type: 'color', default: '#0078bf', showIf: (p) => p.inks >= 2 },
+      { key: 'inkC', label: 'Third ink', type: 'color', default: '#ffe800', showIf: (p) => p.inks >= 3 },
       { key: 'paper', label: 'Paper', type: 'color', default: '#f2ede1' },
       { key: 'screen', label: 'Screen', type: 'select', options: ['dots', 'stochastic', 'squares', 'diamonds', 'lines'], default: 'dots' },
       { key: 'cellSize', label: 'Dot spacing', type: 'range', min: 3, max: 32, step: 1, default: 7 },

@@ -266,6 +266,7 @@ PF.Studio = (function () {
             <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom in / out (or scroll)</dd>
             <dt>drag</dt><dd>Pan around when zoomed in</dd>
             <dt><kbd>Space</kbd></dt><dd>Play / pause video</dd>
+            <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Move the video clip window (when it has focus; Shift for whole seconds)</dd>
             <dt><kbd>${mod1}</kbd> <kbd>S</kbd></dt><dd>Export</dd>
             <dt><kbd>${mod1}</kbd> <kbd>O</kbd></dt><dd>Open a file</dd>
             <dt><kbd>${mod1}</kbd> <kbd>V</kbd></dt><dd>Paste an image</dd>
@@ -408,6 +409,27 @@ PF.Studio = (function () {
     function setParam(key, value) {
       state.params[key] = value;
       requestPreview();
+      updateVisibility();
+    }
+
+    /*
+     * PROBLEM: some controls only do something in one mode (custom
+     * characters when the set is 'custom', the wave frequency only for the
+     * wave blur), and showing them all the time makes people wonder why a
+     * slider does nothing.
+     * SOLUTION: a param may carry showIf(params) -> boolean; its field is
+     * hidden while that is false and comes back as soon as it applies.
+     */
+    function updateVisibility() {
+      if (!refs.fieldEls) return;
+      mod.params.forEach((p) => {
+        const f = refs.fieldEls[p.key];
+        if (f && typeof p.showIf === 'function') f.hidden = !p.showIf(state.params);
+      });
+      // A side-by-side color pair hides when both of its swatches do.
+      refs.rail.querySelectorAll('.param-color-pair').forEach((pair) => {
+        pair.hidden = [...pair.children].every((c) => c.hidden);
+      });
     }
 
     // Commit = one undoable step. Called when a gesture ENDS (slider
@@ -541,10 +563,12 @@ PF.Studio = (function () {
         field.append(label, input);
         refs.controlEls[param.key] = { input };
       }
+      refs.fieldEls[param.key] = field;
       return field;
     }
 
     function syncControls() {
+      updateVisibility();
       if (mod.pins) updatePinsRow();
       mod.params.forEach((p) => {
         const el = refs.controlEls[p.key];
@@ -729,6 +753,7 @@ PF.Studio = (function () {
     function buildRail() {
       refs.rail.innerHTML = '';
       refs.controlEls = {};
+      refs.fieldEls = {};
 
       // Optional how-to note from the effect, written on a sticky note.
       if (mod.note) {
@@ -1672,12 +1697,14 @@ PF.Studio = (function () {
       syncTrimReadouts();
     }
     function setClipLength(n) {
-      if (state.mediaType !== 'video') return;
+      if (state.mediaType !== 'video' || state.exporting) return;
       if (!n) setWindow(0, state.duration);
       else setWindow(state.trimStart, state.trimStart + n * state.speed);
       refs.video.currentTime = state.trimStart;
     }
     function setSpeed(v) {
+      // Changing speed mid-export would change the recording's timing.
+      if (state.exporting) { PF.sketch.toast('Wait for the export to finish before changing speed.'); return; }
       const keep = outLength();
       state.speed = v;
       refs.video.defaultPlaybackRate = v;
@@ -1773,6 +1800,7 @@ PF.Studio = (function () {
     refs.trimmer.addEventListener('pointercancel', endDrag);
     refs.trimWindow.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (state.exporting) return;
       const step = (e.shiftKey ? 1 : 0.1) * (e.key === 'ArrowLeft' ? -1 : 1);
       setWindow(state.trimStart + step, state.trimEnd + step);
       refs.video.currentTime = state.trimStart;

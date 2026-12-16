@@ -95,7 +95,7 @@
       { key: 'shape', label: 'Delay shape', type: 'select', options: ['linear', 'wave', 'center'], default: 'wave' },
       { key: 'direction', label: 'Strips', type: 'select', options: ['rows', 'columns'], default: 'rows' },
       { key: 'slice', label: 'Strip size', type: 'range', min: 1, max: 24, step: 1, default: 2 },
-      { key: 'waves', label: 'Wave count', type: 'range', min: 1, max: 6, step: 1, default: 2 },
+      { key: 'waves', label: 'Wave count', type: 'range', min: 1, max: 6, step: 1, default: 2, showIf: (p) => p.shape === 'wave' },
       { key: 'motion', label: 'Motion for still images', type: 'range', min: 0, max: 100, step: 1, default: 60 },
       { key: 'reverse', label: 'Reverse', type: 'toggle', default: false },
     ],

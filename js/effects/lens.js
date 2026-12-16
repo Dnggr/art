@@ -284,9 +284,9 @@
       { key: 'scanlines', label: 'Scanlines', type: 'range', min: 0, max: 100, step: 1, default: 35 },
       { key: 'vignette', label: 'Vignette', type: 'range', min: 0, max: 100, step: 1, default: 35 },
       { key: 'overlay', label: 'Recorder text', type: 'toggle', default: true },
-      { key: 'camName', label: 'Camera name', type: 'text', default: 'CAM 03' },
-      { key: 'stamp', label: 'Date', type: 'text', default: '03-14-2003' },
-      { key: 'reticle', label: 'Crosshair (night vision)', type: 'toggle', default: true },
+      { key: 'camName', label: 'Camera name', type: 'text', default: 'CAM 03', showIf: (p) => !!p.overlay },
+      { key: 'stamp', label: 'Date', type: 'text', default: '03-14-2003', showIf: (p) => !!p.overlay },
+      { key: 'reticle', label: 'Crosshair (night vision)', type: 'toggle', default: true, showIf: (p) => p.mode === 'night vision' },
     ],
     presets: {
       cctv:           { mode: 'cctv', split: 'single', shape: 'full frame', fov: 125, zoom: 112, resolution: 55, grain: 30, scanlines: 35, vignette: 35, overlay: true, camName: 'CAM 03' },

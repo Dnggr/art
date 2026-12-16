@@ -71,6 +71,23 @@
     });
   });
 
+  test('showIf rules return booleans and keep at least one control visible', () => {
+    mods().forEach((mod) => {
+      const ps = [defaultsFor(mod)].concat(Object.values(mod.presets || {}).map((pr) => Object.assign(defaultsFor(mod), pr)));
+      ps.forEach((params) => {
+        let shown = 0;
+        mod.params.forEach((p) => {
+          if (p.showIf === undefined) { shown++; return; }
+          assert(typeof p.showIf === 'function', mod.id + '.' + p.key + ': showIf is not a function');
+          const v = p.showIf(params);
+          assert(typeof v === 'boolean', mod.id + '.' + p.key + ': showIf returned ' + typeof v);
+          if (v) shown++;
+        });
+        assert(shown > 0, mod.id + ': every control hidden');
+      });
+    });
+  });
+
   test('rollParams lands on presets', () => {
     assert(typeof PF.rollParams === 'function', 'PF.rollParams is not defined');
     const mod = PF.Effects.get('halftone');
