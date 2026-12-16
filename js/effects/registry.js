@@ -20,7 +20,7 @@ PF.Effects = {
   // the editor's tool switcher, so a tool always sits in the same place.
   GROUPS: [
     { name: 'Print and paper', ids: ['halftone', 'sketch', 'charcoal', 'brushwork', 'pointillism', 'contour', 'dither', 'ascii', 'recolor', 'linocut', 'engraving', 'embroidery', 'patent'] },
-    { name: 'Pixels and glitches', ids: ['glitch', 'burnout', 'pixelsort', 'gridsplit', 'cells', 'blocks', 'mosaic'] },
+    { name: 'Pixels and glitches', ids: ['glitch', 'burnout', 'pixelsort', 'blobtrack', 'gridsplit', 'cells', 'blocks', 'mosaic'] },
     { name: 'Lenses, time and rhythm', ids: ['lens', 'kaleidoscope', 'glass', 'blur-studio', 'slitscan', 'timestack', 'pulsesync'] },
   ],
 
@@ -40,6 +40,7 @@ PF.Effects = {
     'glitch': 'VHS',
     'burnout': 'Burnout',
     'pixelsort': 'Pixel Sort',
+    'blobtrack': 'Blob Track',
     'gridsplit': 'Contact Sheet',
     'cells': 'Stained Glass',
     'blocks': 'Cross-Stitch',

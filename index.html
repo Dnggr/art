@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   index.html: PixelForge landing page.
-  27 free, browser-only effect generators for photos and video. No sign-up,
+  28 free, browser-only effect generators for photos and video. No sign-up,
   no upload to a server: everything runs on-device via the Canvas API.
   Every thumbnail on this page, and the hero demo, is the REAL effect module
   rendered live on a procedural doodle (see js/home.js). See README.md.
@@ -11,7 +11,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PixelForge: turn photos &amp; video into niche art</title>
-  <meta name="description" content="Twenty-seven free, no-signup tools that turn your photos and videos into niche art: risograph prints, ballpoint doodles, charcoal drawings, pointillist paintings, cyanotypes, cross-stitch, embroidery patches, linocuts, patent drawings, mosaics, engravings, dithered posters, stained glass, VHS, CCTV, contact sheets and more. Runs entirely in your browser." />
+  <meta name="description" content="Twenty-eight free, no-signup tools that turn your photos and videos into niche art: risograph prints, ballpoint doodles, charcoal drawings, pointillist paintings, cyanotypes, cross-stitch, embroidery patches, linocuts, patent drawings, mosaics, engravings, dithered posters, stained glass, VHS, CCTV, contact sheets and more. Runs entirely in your browser." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -96,7 +96,7 @@
         </a>
         <a class="highlight card" href="#tools" data-show="forms">
           <div class="thumb taped"><canvas width="480" height="300" aria-hidden="true"></canvas><span class="highlight-tag" aria-hidden="true"></span></div>
-          <h3>27 art forms, all on your device</h3>
+          <h3>28 art forms, all on your device</h3>
           <p>New: Linocut, Embroidery Patch, Patent Drawing and Mosaic Floor. Nothing is uploaded, ever.</p>
         </a>
       </div>
@@ -109,7 +109,7 @@
     <section class="tools container" id="tools">
       <div class="tools-head">
         <h2>Pick a tool</h2>
-        <p>Twenty-seven tools. Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
+        <p>Twenty-eight tools. Each thumbnail is that tool's actual output, drawn just now on the doodle above.</p>
       </div>
 
       <div class="tool-group">
@@ -205,6 +205,11 @@
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
             <h4>Pixel Sort</h4>
             <p>Glitch art: sorted pixel streaks, corrupted blocks, split channels and scanlines.</p>
+          </a>
+          <a href="tools/blobtrack/index.html" class="tool-card card" data-effect="blobtrack">
+            <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
+            <h4>Blob Track</h4>
+            <p>Computer-vision targets: boxes, IDs and coordinates linked by lines, with trails on video.</p>
           </a>
           <a href="tools/gridsplit/index.html" class="tool-card card" data-effect="gridsplit">
             <div class="thumb taped"><canvas width="640" height="400" aria-hidden="true"></canvas></div>
@@ -313,6 +318,7 @@
   <script src="js/effects/glass.js"></script>
   <script src="js/effects/engraving.js"></script>
   <script src="js/effects/burnout.js"></script>
+  <script src="js/effects/blobtrack.js"></script>
   <script src="js/effects/blur-studio.js"></script>
   <script src="js/effects/slitscan.js"></script>
   <script src="js/effects/timestack.js"></script>

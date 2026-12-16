@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!--
+  Blob Track tool page.
+  This file is deliberately tiny: it loads the shared studio engine plus
+  this one effect module, then hands off to PF.Studio.mount(). All of the
+  actual UI (upload zone, controls, canvas, export) is built at runtime by
+  studio-engine.js from the "blobtrack" module's registered param schema
+  -- see js/effects/blobtrack.js and js/studio-engine.js.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blob Track — PixelForge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/variables.css" />
+  <link rel="stylesheet" href="../../css/base.css" />
+  <link rel="stylesheet" href="../../css/studio.css" />
+</head>
+<body>
+  <div id="app"><!-- built by PF.Studio.mount() --></div>
+
+  <script src="../../js/utils/dom-utils.js"></script>
+  <script src="../../js/utils/canvas-utils.js"></script>
+  <script src="../../js/utils/noise.js"></script>
+  <script src="../../js/utils/download.js"></script>
+  <script src="../../js/utils/history.js"></script>
+  <script src="../../js/utils/sketch.js"></script>
+  <script src="../../js/utils/fx.js"></script>
+  <script src="../../js/utils/grid.js"></script>
+  <script src="../../js/utils/gif.js"></script>
+  <script src="../../js/effects/registry.js"></script>
+  <script src="../../js/effects/blobtrack.js"></script>
+  <script src="../../js/utils/roll.js"></script>
+  <script src="../../js/studio-engine.js"></script>
+  <script>PF.Studio.mount('blobtrack');</script>
+</body>
+</html>
