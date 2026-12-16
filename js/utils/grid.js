@@ -27,22 +27,37 @@ PF.grid = (function () {
     return L;
   }
 
-  /** Separable box blur, radius r, in place-safe (returns a new array). */
+  /**
+   * Separable box blur, radius r (returns a new array). Edges average only
+   * the cells that exist, so borders don't darken. Running sums make it
+   * O(cells) whatever the radius (a naive window was O(cells x r), which
+   * made wide blurs, e.g. Trail Map's terrain, ~8x slower).
+   */
   function blur(src, gw, gh, r) {
     if (r < 1) return src;
+    r = Math.floor(r);
     const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
     for (let y = 0; y < gh; y++) {
+      const row = y * gw;
+      let s = 0;
+      const hi0 = Math.min(gw - 1, r);
+      for (let k = 0; k <= hi0; k++) s += src[row + k];
       for (let x = 0; x < gw; x++) {
-        let s = 0, n = 0;
-        for (let k = -r; k <= r; k++) { const xx = x + k; if (xx >= 0 && xx < gw) { s += src[y * gw + xx]; n++; } }
-        tmp[y * gw + x] = s / n;
+        const lo = x - r, hi = x + r;
+        tmp[row + x] = s / ((hi < gw ? hi : gw - 1) - (lo > 0 ? lo : 0) + 1);
+        if (hi + 1 < gw) s += src[row + hi + 1];
+        if (lo >= 0) s -= src[row + lo];
       }
     }
-    for (let y = 0; y < gh; y++) {
-      for (let x = 0; x < gw; x++) {
-        let s = 0, n = 0;
-        for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < gh) { s += tmp[yy * gw + x]; n++; } }
-        out[y * gw + x] = s / n;
+    for (let x = 0; x < gw; x++) {
+      let s = 0;
+      const hi0 = Math.min(gh - 1, r);
+      for (let k = 0; k <= hi0; k++) s += tmp[k * gw + x];
+      for (let y = 0; y < gh; y++) {
+        const lo = y - r, hi = y + r;
+        out[y * gw + x] = s / ((hi < gh ? hi : gh - 1) - (lo > 0 ? lo : 0) + 1);
+        if (hi + 1 < gh) s += tmp[(hi + 1) * gw + x];
+        if (lo >= 0) s -= tmp[lo * gw + x];
       }
     }
     return out;

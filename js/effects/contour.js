@@ -24,13 +24,12 @@
  * rotate the number to the line's tangent and knock out the line behind it,
  * as printed maps do.
  *
- * The height field is smoothed by drawing the source down to a small
- * canvas and back up with image smoothing on (works in every browser,
- * unlike ctx.filter which Safari lacks).
+ * The height field is built on a ~2px grid with box blurs (no
+ * ctx.filter, which Safari lacks) and upsampled bilinearly; see apply().
  */
 (function () {
-  const smallCache = {}, fieldCache = {}, srcCache = {}, glowCache = {};
-  let H = null, hLen = 0;
+  const smallCache = {}, srcCache = {}, glowCache = {};
+  let H = null, hLen = 0, upX = null, upF = null;
   let outImg = null;
   let grain = null, grainKey = '';
 
@@ -43,10 +42,10 @@
   // Per-style colors that aren't user params: index lines, text, grid,
   // route, and the elevation tint ramp (low -> high).
   const STYLES = {
-    'trail map':        { index: '#7a4520', text: '#5a3518', grid: '#4f7fb3', route: '#d3302b', tint: ['#c9dfb2', '#dfe8bd', '#eee6bb', '#ebd3a6', '#dfbd95', '#efe3d2'], tintK: 0.6, unit: 'm', base: 1100, step: 20, font: 'Georgia, "Times New Roman", serif', glow: 0 },
-    'nautical chart':   { index: '#2d5c86', text: '#2a4f73', grid: '#7d97ad', route: '#b0306a', tint: ['#f6f6ef', '#f6f6ef', '#dcedf5', '#bfe0f0', '#a3d0ea', '#ecd9a0'], tintK: 1, unit: 'm', base: 0, step: 2, font: 'Georgia, "Times New Roman", serif', glow: 0 },
-    'night topo':       { index: '#ff4fd8', text: '#ff7be3', grid: '#1d5c68', route: '#ffe14d', tint: ['#07080d', '#0a0d16', '#0d1120', '#11152a', '#151a34', '#1a1f40'], tintK: 1, unit: 'm', base: 1100, step: 20, font: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace', glow: 0.9 },
-    'blueprint survey': { index: '#ffffff', text: '#eaf2ff', grid: '#8fb1e3', route: '#ffd75e', tint: ['#1b4689', '#1d4a8f', '#1f4f96', '#22549d', '#2559a4', '#285eab'], tintK: 1, unit: 'ft', base: 300, step: 10, font: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace', glow: 0 },
+    'trail map':        { index: '#7a4520', text: '#5a3518', grid: '#4f7fb3', route: '#d3302b', tint: ['#c9dfb2', '#dfe8bd', '#eee6bb', '#ebd3a6', '#dfbd95', '#efe3d2'], tintK: 0.6, unit: 'm', base: 1100, step: 20, font: 'Georgia, "Times New Roman", serif', glow: 0, shade: 1 },
+    'nautical chart':   { index: '#2d5c86', text: '#2a4f73', grid: '#7d97ad', route: '#b0306a', tint: ['#f6f6ef', '#f6f6ef', '#dcedf5', '#bfe0f0', '#a3d0ea', '#ecd9a0'], tintK: 1, unit: 'm', base: 0, step: 2, font: 'Georgia, "Times New Roman", serif', glow: 0, shade: 0 },
+    'night topo':       { index: '#ff4fd8', text: '#ff7be3', grid: '#1d5c68', route: '#ffe14d', tint: ['#07080d', '#0a0d16', '#0d1120', '#11152a', '#151a34', '#1a1f40'], tintK: 1, unit: 'm', base: 1100, step: 20, font: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace', glow: 0.9, shade: 0.5 },
+    'blueprint survey': { index: '#ffffff', text: '#eaf2ff', grid: '#8fb1e3', route: '#ffd75e', tint: ['#1b4689', '#1d4a8f', '#1f4f96', '#22549d', '#2559a4', '#285eab'], tintK: 1, unit: 'ft', base: 300, step: 10, font: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace', glow: 0, shade: 0.5 },
   };
 
   function mixHex(a, b, t) {
@@ -72,25 +71,50 @@
     const fsc = PF.fx.frameScale(w, h);
     const m = Math.min(w, h);
 
-    // 1. Smoothed height field, 0..1, contrast-stretched.
-    const s = Math.max(1, params.smoothness);
-    const sw = Math.max(2, Math.round(w / (s * 2))), sh = Math.max(2, Math.round(h / (s * 2)));
-    const small = PF.canvas.scratchCanvas(smallCache, sw, sh);
-    const sctx = small.getContext('2d');
-    sctx.imageSmoothingEnabled = true;
-    sctx.imageSmoothingQuality = 'high';
-    sctx.drawImage(source, 0, 0, sw, sh);
-    const field = PF.canvas.scratchCanvas(fieldCache, w, h);
-    const fctx = field.getContext('2d', { willReadFrequently: true });
-    fctx.imageSmoothingEnabled = true;
-    fctx.imageSmoothingQuality = 'high';
-    fctx.drawImage(small, 0, 0, w, h);
-    const fd = fctx.getImageData(0, 0, w, h).data;
+    // 1. Terrain height field, 0..1, built on a ~2px grid then upsampled.
+    //
+    // PROBLEM: brightness straight into height turns every hard edge into
+    // a cliff, so 10-20 contour lines pile up along each edge while flat
+    // areas (sky, walls) get none: lines bunch, wobble and leave holes.
+    // SOLUTION: (a) height = a medium blur of the picture plus a very wide
+    // blur, which spreads each cliff into a slope a few lines wide; (b) a
+    // gentle fractal "terrain" noise, fixed in place, so flat areas still
+    // get organic hills; (c) below, intermediate lines fade out where
+    // they would crowd, as cartographers drop them on cliffs.
+    const cg = Math.max(1.5, 2 * fsc);
+    const gw = Math.max(8, Math.round(w / cg)), gh = Math.max(8, Math.round(h / cg));
+    let L = PF.grid.luminance(PF.grid.pixels(smallCache, source, gw, gh), gw, gh);
+    PF.fx.stretchTones(L, 0.85);
+    const rs = Math.max(1, Math.round(params.smoothness * 0.8 / fsc));
+    const blur2 = (f, r) => PF.grid.blur(PF.grid.blur(f, gw, gh, r), gw, gh, r);
+    const med = blur2(L, rs), wide = blur2(L, rs * 3);
+    const terrain = (params.terrain == null ? 35 : params.terrain) / 100;
+    const n1 = PF.grid.noise(9, 7, 61), n2 = PF.grid.noise(19, 14, 62), n3 = PF.grid.noise(37, 27, 63);
+    const G = new Float32Array(gw * gh);
+    for (let y = 0, i = 0; y < gh; y++) {
+      for (let x = 0; x < gw; x++, i++) {
+        const u = x / (gw - 1), v = y / (gh - 1);
+        const fr = PF.grid.sample(n1, 9, 7, u * 8, v * 6) * 0.55 + PF.grid.sample(n2, 19, 14, u * 18, v * 13) * 0.3 + PF.grid.sample(n3, 37, 27, u * 36, v * 26) * 0.15;
+        G[i] = med[i] * 0.72 + wide[i] * 0.28 + (fr - 0.5) * terrain * 0.35;
+      }
+    }
+    const Gs = blur2(G, 1);
     const n = w * h;
     if (hLen !== n) { H = new Float32Array(n); hLen = n; }
-    for (let i = 0, p = 0; i < n; i++, p += 4) {
-      // Bright is high ground; on the nautical chart, dark is deep water.
-      H[i] = (fd[p] * 0.299 + fd[p + 1] * 0.587 + fd[p + 2] * 0.114) / 255;
+    // Bilinear upsample with the x weights precomputed once per row width.
+    if (!upX || upX.length !== w) { upX = new Int32Array(w); upF = new Float32Array(w); }
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(gw - 1.001, Math.max(0, (x + 0.5) / cg - 0.5));
+      upX[x] = fx | 0; upF[x] = fx - (fx | 0);
+    }
+    for (let y = 0, i = 0; y < h; y++) {
+      const fy = Math.min(gh - 1.001, Math.max(0, (y + 0.5) / cg - 0.5));
+      const y0 = fy | 0, ty = fy - y0, r0 = y0 * gw, r1 = r0 + gw;
+      for (let x = 0; x < w; x++, i++) {
+        const x0 = upX[x], tx = upF[x];
+        const a = Gs[r0 + x0], b = Gs[r0 + x0 + 1], c = Gs[r1 + x0], d2 = Gs[r1 + x0 + 1];
+        H[i] = (a + (b - a) * tx) * (1 - ty) + (c + (d2 - c) * tx) * ty;
+      }
     }
     PF.fx.stretchTones(H, 0.85);
 
@@ -125,6 +149,8 @@
     if (!outImg || outImg.width !== w || outImg.height !== h) outImg = ctx.createImageData(w, h);
     const d = outImg.data;
     const coast = nautical ? Math.floor(levels * 0.82) + 1 : -1;
+    const crowd = lw * 3.2 + 1.5;
+    const shadeAmt = (params.shade == null ? 40 : params.shade) / 100 * (st.shade == null ? 1 : st.shade);
 
     for (let y = 0; y < h; y++) {
       const r0 = y * w, rm = (y > 0 ? y - 1 : 0) * w, rp = (y < h - 1 ? y + 1 : y) * w;
@@ -145,6 +171,13 @@
         const gx = (H[r0 + (x < w - 1 ? x + 1 : x)] - H[r0 + (x > 0 ? x - 1 : 0)]) * 0.5 * levels;
         const gy = (H[rp + x] - H[rm + x]) * 0.5 * levels;
         const gm = Math.sqrt(gx * gx + gy * gy);
+        // Hill shading: slopes facing the north-west light are lit.
+        if (shadeAmt > 0) {
+          let lit = (gx + gy) * 2.2;
+          lit = lit < -1 ? -1 : lit > 1 ? 1 : lit;
+          const f = 1 + lit * shadeAmt * 0.22;
+          r *= f; g *= f; bb *= f;
+        }
         if (gm > 1e-4) {
           const k = Math.round(v);
           const dist = Math.abs(v - k) / gm;
@@ -155,6 +188,12 @@
             let a = Math.min(1, half + 0.5 - dist);
             // On near-flat ground lines fade rather than smear.
             if (gm < 0.04) a *= gm / 0.04;
+            // Crowding: where lines would be closer than ~3 widths apart,
+            // drop the intermediate ones (index lines carry the cliff).
+            if (!isIndex && !isCoast) {
+              const gap = 1 / gm;
+              if (gap < crowd) a *= Math.max(0, (gap - lw * 1.4) / (crowd - lw * 1.4));
+            }
             const cr = isIndex || isCoast ? xr : lr, cg = isIndex || isCoast ? xg : lg, cb = isIndex || isCoast ? xb : lb;
             r += (cr - r) * a; g += (cg - g) * a; bb += (cb - bb) * a;
           }
@@ -443,6 +482,8 @@
       { key: 'style', label: 'Map style', type: 'select', options: ['trail map', 'nautical chart', 'night topo', 'blueprint survey'], default: 'trail map' },
       { key: 'levels', label: 'Number of lines', type: 'range', min: 6, max: 60, step: 1, default: 26 },
       { key: 'smoothness', label: 'Smoothness', type: 'range', min: 1, max: 16, step: 1, default: 7 },
+      { key: 'terrain', label: 'Terrain', type: 'range', min: 0, max: 100, step: 1, default: 35 },
+      { key: 'shade', label: 'Hill shading', type: 'range', min: 0, max: 100, step: 1, default: 40 },
       { key: 'lineWidth', label: 'Line width', type: 'range', min: 0.5, max: 4, step: 0.5, default: 1.5 },
       { key: 'fill', label: 'Fill', type: 'select', options: ['tint', 'plain', 'photo'], default: 'tint' },
       { key: 'labels', label: 'Elevation numbers', type: 'toggle', default: true },
