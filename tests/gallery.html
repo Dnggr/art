@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>PixelForge gallery</title>
+<style>
+  body { margin: 0; padding: 8px; background: #222; color: #ddd; font: 11px/1.3 system-ui, sans-serif; }
+  .grid { display: grid; grid-template-columns: repeat(var(--cols, 6), 300px); gap: 6px; }
+  figure { margin: 0; } canvas { display: block; width: 300px; height: 200px; }
+  figcaption { padding: 2px 0 4px; } .slow { color: #f88; }
+</style></head>
+<body>
+<div class="grid" id="g"></div>
+<script src="../js/utils/dom-utils.js"></script>
+<script src="../js/utils/canvas-utils.js"></script>
+<script src="../js/utils/noise.js"></script>
+<script src="../js/utils/sketch.js"></script>
+<script src="../js/utils/fx.js"></script>
+<script src="../js/utils/roll.js"></script>
+<script src="../js/utils/grid.js"></script>
+<script src="../js/effects/registry.js"></script>
+<script src="load-effects.js"></script>
+<script src="scene.js"></script>
+<script>
+/*
+ * tests/gallery.html — every tool's default and every preset on one page,
+ * for eyeballing quality after a change. Query:
+ *   ?fx=id,id   only these tools (default: all)
+ *   ?src=photo  the photo-like test scene instead of the doodle
+ *   ?presets=0  defaults only
+ *   ?cols=6     grid width (gallery.sh captures 6 columns)
+ * Captions show render time; over 150 ms is marked red.
+ * tests/gallery.sh screenshots it to a PNG.
+ */
+window.addEventListener('load', () => {
+  const q = new URLSearchParams(location.search);
+  const only = q.get('fx') ? q.get('fx').split(',') : PF.Effects.ORDER;
+  document.body.style.setProperty('--cols', q.get('cols') || 6);
+  const W = 600, H = 400;
+  const src = document.createElement('canvas'); src.width = W; src.height = H;
+  (q.get('src') === 'photo' ? PF.testScene : PF.sketch.drawDoodle)(src.getContext('2d'), W, H);
+  const info = { isStatic: true, audio: { active: false, level: 0, bass: 0, mid: 0, treble: 0 } };
+  const grid = document.getElementById('g');
+  only.forEach((id) => {
+    const mod = PF.Effects.get(id); if (!mod) return;
+    const looks = [['default', {}]];
+    if (q.get('presets') !== '0') Object.keys(mod.presets || {}).forEach((n) => looks.push([n, mod.presets[n]]));
+    looks.forEach(([name, pre]) => {
+      const p = {}; mod.params.forEach((x) => { p[x.key] = x.default; }); Object.assign(p, pre);
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const t0 = performance.now();
+      try { mod.apply(c.getContext('2d'), src, W, H, p, 1200, info); } catch (e) { name += ' ERROR ' + e.message; }
+      const ms = Math.round(performance.now() - t0);
+      const f = document.createElement('figure');
+      f.innerHTML = '<figcaption' + (ms > 150 ? ' class="slow"' : '') + '>' + (PF.Effects.NAMES[id] || id) + ' · ' + name + ' · ' + ms + ' ms</figcaption>';
+      f.prepend(c); grid.appendChild(f);
+    });
+  });
+  document.title = 'done';
+});
+</script>
+</body></html>

@@ -2,8 +2,9 @@
 
 **Turn your photos and videos into niche art.**
 
-Twenty-six free, browser-based tools, each one a specific niche art form:
-risograph zines, ballpoint notebook doodles, sumi-e ink wash, cyanotype sun
+Twenty-seven free, browser-based tools, each one a specific niche art form:
+risograph zines, ballpoint notebook doodles, charcoal drawings,
+pointillist paintings, sumi-e ink wash, cyanotype sun
 prints, linocuts, embroidered patches, patent drawings, mosaic floors,
 cross-stitch, stained glass, copperplate engravings, VHS tape, CCTV footage,
 darkroom contact sheets, toy-camera film, acid posters, trail maps and more.
@@ -30,7 +31,9 @@ editor. Every tool does one visual thing well.
 |---|---|
 | **Riso Print** | Risograph zine print: the picture is split into 1–3 spot inks (pink + blue, teal + orange, three-color zine), each on its own screen and angle (dots, stochastic, squares, diamonds or lines), overprinted multiply-style on off-white paper with misregistration, patchy ink, ragged dots and paper fibre. *Newsprint* keeps the classic single-ink dot. |
 | **Ballpoint** | Blue biro doodle on ruled notebook paper (red margin, punched holes): hatching cut into tapered strokes with pressure variation, overlap darkening and ink blobs. Also fineliner on graph paper, pencil on plain paper, and chalk on a framed chalkboard. Paper and stroke pattern are cached. |
+| **Charcoal** | A charcoal drawing on toothed paper: charcoal catches only on the raised fibres, so light pressure leaves broken grain and heavy pressure fills in; the side of the stick leaves streaks in one stroke direction; a smudge control blends the mid-tones like a stump; a drawn contour (XDoG) skips where the stick did. Presets: *vine charcoal*, *compressed*, *toned paper* and *blue paper* (paper carries the mid-tones, white chalk picks out the lights), *red chalk*. |
 | **Ink Wash** | East-Asian ink wash (sumi-e): three ink dilutions with bleeding rims, dry-brush bristle strokes along the shapes, empty rice paper fading to the borders, fibres, and a red seal with original geometric cuts. *Splash ink* adds spatter; *impasto* and *watercolor* keep the old directional brush-stroke painting. |
+| **Pointillism** | Neo-Impressionist divisionism: the picture painted only in small oval dabs of pure pigment, no black, two layers (a sparse ground, then a dense top layer). Each dab takes one of the three pigments nearest the local color, weighted by closeness, so neighbours alternate and mix in the eye; a few dabs become the complementary color so areas vibrate. Pigment boxes: *divisionist*, *harbour light*, *pastel*, or your own picture's colors; optional painted border of complementary dots. Dabs are hashed to their grid position, so they hold still on video. |
 | **Trail Map** | Printed hiking map: smooth brown contours with every fifth line bolder and labelled with its elevation, green-to-tan elevation tint, a dashed trail climbing to a summit marker, grid ticks, north arrow and scale bar. Also nautical chart (coastline, depth soundings, compass rose), neon night topo and blueprint survey. |
 | **Pocket LCD** | Low-res dithered screens in their own housings: a 4-shade green handheld LCD with pixel gaps and ghosting, a 1-bit desktop window, a four-color monitor with scanlines, and e-ink. Bayer or Floyd–Steinberg, adjustable screen width, levels and contrast. |
 | **Terminal** | ASCII art on a phosphor CRT: glow, scanlines, rounded tube, status line, editable prompt and a blinking cursor. Amber monitor, a 16-color BBS screen, and a typewriter page (Courier ink with jitter, uneven ink and overstrikes). Characters are stamped from a cached glyph atlas, with a contrast stretch for dim shots. |
@@ -58,18 +61,17 @@ editor. Every tool does one visual thing well.
 |---|---|
 | **CCTV** | Security-camera footage: wide fisheye, grey-green low-res picture, interlacing, noise, CAM label, blinking REC and a date and clock that tick on video, optional 4-up monitor. Night vision (crosshair), thermal (with a temperature bar) and door-viewer peephole are presets. |
 | **Acid Poster** | 1960s psychedelic poster: a kaleidoscope mandala posterized to five flat fluoro inks, with a dripping melt, ripple bands, a wavy border and print grain; the melt can flow. Op-art (black and white rings), blacklight, and the plain kaleidoscope are presets. |
-| **Droste** | Your picture hung in a gallery frame inside itself, forever: gilded, black-with-mat or mirror frames on a textured wall, wound into a spiral or a straight tunnel, with an endless animated zoom. |
 | **Fluted Glass** | The picture behind reeded, frosted, glass-block or rain-wet glass (drops refract the scene), mounted as a minimal poster with a caption, glass type and an accent square. |
 | **Toy Camera** | Plastic toy-camera photo: sharp middle, soft dark corners, toy-film, cross-processed or faded colors, grain, warm light leaks, and a square print border, instant-film card or film edge. The old linear, radial (zoom burst), spin and wave blurs are still under Blur. |
 | **Slit-Scan** | Time displacement: each strip of the frame comes from a different moment, so motion stretches and bends |
 | **Time Stack** | Stacks recent frames into a 3D block, so time becomes depth. Show it as solid layers, separate slices or motion trails. |
 | **PulseSync** | Zoom punches, color splits, shake, flashes and inverts that hit on the beat of a video's soundtrack or a song you add |
 
-All 26 accept **images and video**. Video re-renders every frame live and
+All 27 accept **images and video**. Video re-renders every frame live and
 exports with its audio, as **MP4** where the browser can record it (current
 Chrome, Edge and Safari) and WebM otherwise. Animated effects (PulseSync,
 Slit-Scan, Time Stack, the Terminal cursor,
-pop panels on Contact Sheet, drifting Stained Glass or Trail Map, flowing Acid Poster, Droste zoom, Cyanotype hue drift or the
+pop panels on Contact Sheet, drifting Stained Glass or Trail Map, flowing Acid Poster, Cyanotype hue drift or the
 Toy Camera wave blur) also run live on still images, and you can record those
 as a 6-second clip.
 
@@ -192,16 +194,20 @@ pixelforge/
 │   │   └── grid.js               # Grid sampling, Sobel, value noise, median cut (Linocut, Embroidery, Patent, Mosaic)
 │   ├── effects/
 │   │   ├── registry.js           # PF.Effects.register()/.get(), tool groups, tool names
-│   │   └── <effect>.js           # One file per effect (26 total)
+│   │   └── <effect>.js           # One file per effect (27 total)
 │   ├── studio-engine.js          # THE shared editor: upload, rail, zoom/pan, compare, history, audio, export
 │   └── home.js                   # Hero demo + lazy card thumbnails, using the real effect modules
 └── tools/
     └── <effect-id>/index.html    # Loads the engine + one effect module, calls mount()
 tests/
 ├── smoke.html / smoke.js         # Browser smoke tests: every tool renders, Randomize, Surprise me, home highlights
-├── run.sh                        # Runs the smoke page in headless Chromium (Playwright's cached build)
+├── run.sh                        # Runs the smoke page in headless Chromium
 ├── page-errors.sh                # Loads one page and fails on uncaught JS errors
-└── preview.html / shot.sh        # Render one effect + preset to a PNG for eyeballing
+├── gallery.html / gallery.sh     # Every tool x every preset on one page (with render times) -> PNG
+├── preview.html / shot.sh        # Render one effect + preset to a PNG for eyeballing
+├── load-effects.js               # Test pages load every tool listed in the registry (no hand-kept list)
+├── scene.js                      # Photo-like test picture (?src=photo / SRC=photo): soft gradients, grain
+└── browser.sh                    # Finds headless Chromium (Playwright cache, /opt/pw-browsers, PATH, or HS=...)
 ```
 
 Every effect module registers itself with a small schema:
@@ -270,8 +276,9 @@ distance-field rows.
 2. Create `tools/your-effect/index.html`: copy any existing tool page and change the effect script and the `mount()` id.
 3. In `js/effects/registry.js`, add the id to a group in `GROUPS` and its display name to `NAMES`.
 4. On the home page, add a `.tool-card` with `data-effect="your-effect"` to that group's grid in `index.html`, plus a `<script>` tag for the module. Its thumbnail renders itself.
+5. Run `tests/run.sh` (test pages pick the new tool up from the registry; list its id in `PF_NEW_TOOLS` in `tests/smoke.html` for the stricter per-tool checks), then look at it: `tests/gallery.sh out.png 'fx=your-effect'` and again with `&src=photo`. The doodle is flat and hard-edged; the photo scene shows how the effect handles soft gradients, low contrast and grain, which is where most looks fall apart.
 
-5. Add the module's `<script>` to `tests/smoke.html`, and run `tests/run.sh`.
+Performance note: in Chromium, `Path2D.ellipse()` is about 100x slower than `arc()` (15k ellipses ~900 ms vs ~9 ms). For thousands of oval marks, build them from Bezier curves (see `oval()` in `pointillism.js`).
 
 A typical slider/select/color/toggle effect needs no changes to `studio-engine.js`.
 

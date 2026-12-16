@@ -19,9 +19,9 @@ PF.Effects = {
   // Tool groups, in display order. Shared by the home page sections and
   // the editor's tool switcher, so a tool always sits in the same place.
   GROUPS: [
-    { name: 'Print and paper', ids: ['halftone', 'sketch', 'brushwork', 'contour', 'dither', 'ascii', 'recolor', 'linocut', 'engraving', 'embroidery', 'patent'] },
+    { name: 'Print and paper', ids: ['halftone', 'sketch', 'charcoal', 'brushwork', 'pointillism', 'contour', 'dither', 'ascii', 'recolor', 'linocut', 'engraving', 'embroidery', 'patent'] },
     { name: 'Pixels and glitches', ids: ['glitch', 'burnout', 'pixelsort', 'gridsplit', 'cells', 'blocks', 'mosaic'] },
-    { name: 'Lenses, time and rhythm', ids: ['lens', 'kaleidoscope', 'droste', 'glass', 'blur-studio', 'slitscan', 'timestack', 'pulsesync'] },
+    { name: 'Lenses, time and rhythm', ids: ['lens', 'kaleidoscope', 'glass', 'blur-studio', 'slitscan', 'timestack', 'pulsesync'] },
   ],
 
   // Display names for every tool, available even on pages that only load
@@ -30,7 +30,9 @@ PF.Effects = {
   NAMES: {
     'halftone': 'Riso Print',
     'sketch': 'Ballpoint',
+    'charcoal': 'Charcoal',
     'brushwork': 'Ink Wash',
+    'pointillism': 'Pointillism',
     'contour': 'Trail Map',
     'dither': 'Pocket LCD',
     'ascii': 'Terminal',
@@ -43,7 +45,6 @@ PF.Effects = {
     'blocks': 'Cross-Stitch',
     'lens': 'CCTV',
     'kaleidoscope': 'Acid Poster',
-    'droste': 'Droste',
     'glass': 'Fluted Glass',
     'blur-studio': 'Toy Camera',
     'slitscan': 'Slit-Scan',

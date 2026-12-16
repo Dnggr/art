@@ -6,6 +6,6 @@ PORT=${PORT:-8766}
 python3 -m http.server "$PORT" >/dev/null 2>&1 & SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 0.6
-HS=$(ls -d ~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell | head -1)
+. tests/browser.sh
 "$HS" --headless --no-sandbox --enable-logging=stderr --v=0 --virtual-time-budget=8000 --dump-dom "http://localhost:$PORT/$1" 2>&1 >/dev/null | grep -iE 'Uncaught|SyntaxError|ReferenceError|TypeError' && exit 1
 exit 0

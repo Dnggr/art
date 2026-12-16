@@ -28,40 +28,13 @@
     // Tone on a grid ~1.5px per cell, cover-cropped into the drawing area.
     const cell = Math.max(1.2, 1.5 * s);
     const gw = Math.max(8, Math.round(aw / cell)), gh = Math.max(8, Math.round(ah / cell));
-    const gc = PF.canvas.scratchCanvas(cache, gw, gh);
-    const gx2 = gc.getContext('2d', { willReadFrequently: true });
-    const sw = source.videoWidth || source.width || gw, sh = source.videoHeight || source.height || gh;
-    const k0 = Math.max(gw / sw, gh / sh), cw0 = gw / k0, ch0 = gh / k0;
-    gx2.imageSmoothingEnabled = true; gx2.imageSmoothingQuality = 'high';
-    gx2.clearRect(0, 0, gw, gh);
-    gx2.drawImage(source, (sw - cw0) / 2, (sh - ch0) / 2, cw0, ch0, 0, 0, gw, gh);
-    const data = gx2.getImageData(0, 0, gw, gh).data;
+    const data = PF.grid.coverPixels(cache, source, gw, gh);
     let L = PF.fx.stretchTones(PF.grid.luminance(data, gw, gh), 1);
 
-    /*
-     * Pen outlines: XDoG (eXtended Difference of Gaussians). Two blurs of
-     * the picture at different widths; where the narrow one is darker
-     * than the wide one there is an edge or a thin dark feature, which is
-     * exactly where a draughtsman puts a line. It finds the outlines of
-     * soft photos that a plain gradient threshold misses, and it gives
-     * one clean line per edge instead of a double line. The threshold is
-     * relative to the picture's own spread, so flat and contrasty photos
-     * both get lines.
-     */
+    // Pen outlines: XDoG (see PF.grid.xdog).
     const r1 = Math.max(1, Math.round(1.2 * s / cell + 0.3));
-    const g1 = PF.grid.blur(PF.grid.blur(L, gw, gh, r1), gw, gh, r1);
-    const g2 = PF.grid.blur(PF.grid.blur(L, gw, gh, r1 * 2), gw, gh, r1 * 2);
-    const D = new Float32Array(L.length);
-    let sum2 = 0;
-    for (let i = 0; i < L.length; i++) { D[i] = g1[i] - g2[i]; sum2 += D[i] * D[i]; }
-    const sd = Math.sqrt(sum2 / L.length) || 0.01;
-    const detail = params.lines / 100;
-    const eps = sd * (1.6 - detail * 1.35);
-    const LINE = new Float32Array(L.length);
-    for (let i = 0; i < L.length; i++) {
-      const v = (-D[i] - eps) / (sd * 0.5);
-      LINE[i] = v <= 0 ? 0 : v >= 1 ? 1 : v;
-    }
+    const xd = PF.grid.xdog(L, gw, gh, r1, params.lines / 100);
+    const LINE = xd.line, g1 = xd.narrow;
     // Shading tone: a smoothed copy, so dots and rules describe forms, not grain.
     const T = PF.grid.blur(L, gw, gh, Math.max(1, r1));
 

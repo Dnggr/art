@@ -174,10 +174,48 @@ PF.grid = (function () {
     return out;
   }
 
+  /**
+   * Pen/charcoal outlines by XDoG (eXtended Difference of Gaussians).
+   * Two blurs of the tone field at different widths; where the narrow one
+   * is darker than the wide one there is an edge or a thin dark feature,
+   * which is where an artist draws a line. One clean line per edge, and it
+   * finds outlines in soft photos that a gradient threshold misses. The
+   * threshold is relative to the picture's own spread, so flat and
+   * contrasty pictures both get lines. Returns { line (0..1), narrow }.
+   * r: narrow blur radius in cells; detail: 0..1 (more lines).
+   */
+  function xdog(L, gw, gh, r, detail) {
+    const g1 = blur(blur(L, gw, gh, r), gw, gh, r);
+    const g2 = blur(blur(L, gw, gh, r * 2), gw, gh, r * 2);
+    const D = new Float32Array(L.length);
+    let sum2 = 0;
+    for (let i = 0; i < L.length; i++) { D[i] = g1[i] - g2[i]; sum2 += D[i] * D[i]; }
+    const sd = Math.sqrt(sum2 / L.length) || 0.01;
+    const eps = sd * (1.6 - detail * 1.35);
+    const line = new Float32Array(L.length);
+    for (let i = 0; i < L.length; i++) {
+      const v = (-D[i] - eps) / (sd * 0.5);
+      line[i] = v <= 0 ? 0 : v >= 1 ? 1 : v;
+    }
+    return { line, narrow: g1 };
+  }
+
+  /** Source -> gw x gh RGBA, cover-cropped (never squashed). Caller-owned cache. */
+  function coverPixels(cache, source, gw, gh) {
+    const c = PF.canvas.scratchCanvas(cache, gw, gh);
+    const x = c.getContext('2d', { willReadFrequently: true });
+    const sw = source.videoWidth || source.width || gw, sh = source.videoHeight || source.height || gh;
+    const k = Math.max(gw / sw, gh / sh), cw = gw / k, ch = gh / k;
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.clearRect(0, 0, gw, gh);
+    x.drawImage(source, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, gw, gh);
+    return x.getImageData(0, 0, gw, gh).data;
+  }
+
   const rgb = (c, f) => {
     f = f == null ? 1 : f;
     return 'rgb(' + Math.min(255, Math.round(c[0] * f)) + ',' + Math.min(255, Math.round(c[1] * f)) + ',' + Math.min(255, Math.round(c[2] * f)) + ')';
   };
 
-  return { pixels, luminance, blur, sample, sobel, noise, palette, stablePalette, nearest, modeFilter, rgb };
+  return { pixels, luminance, blur, sample, sobel, noise, palette, stablePalette, nearest, modeFilter, xdog, coverPixels, rgb };
 })();

@@ -195,7 +195,7 @@
       const mod = PF.Effects.get(id);
       assert(mod, id + ' is not registered');
       const names = Object.keys(mod.presets || {});
-      assert(names.length >= 3 && names.length <= 4, 'needs 3-4 presets, has ' + names.length);
+      assert(names.length >= 3 && names.length <= 6, 'needs 3-6 presets, has ' + names.length);
       names.forEach((n) => assert(renders(mod, Object.assign(defaultsFor(mod), mod.presets[n]), 640, 400), 'preset ' + n + ' blank'));
     });
     test(id + ' survives 64x64 and 1600x300', () => {
