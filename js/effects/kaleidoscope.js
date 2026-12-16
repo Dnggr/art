@@ -22,6 +22,14 @@
  * so the flat-color edges come out crisp and curvy at full resolution.
  * The melt offsets depend on only x or only y, so they are tabulated once
  * per row and column instead of per pixel.
+ *
+ * PROBLEM: run through the kaleidoscope first, the picture is gone -- the
+ * poster is just colored blobs, with plain circles stamped on top.
+ * SOLUTION: the 'portrait' layout (the default) keeps the picture whole,
+ * the way the real Fillmore-era posters kept their subject, and the bands
+ * are ECHO CONTOURS: isolines of a heavily blurred copy of the picture, so
+ * they wrap around the shapes and ripple outward from them instead of
+ * from the middle of the sheet. The mandala is still there as a layout.
  */
 (function () {
   const mandalaCache = {}, glowCache = {};
@@ -83,16 +91,30 @@
     ctx.restore();
   }
 
+  // Portrait layout: the picture itself, cover-cropped into the frame.
+  function drawPortrait(ctx, source, w, h) {
+    const iw = source.videoWidth || source.width, ih = source.videoHeight || source.height;
+    const k = Math.max(w / iw, h / ih), cw = w / k, ch = h / k;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(source, (iw - cw) / 2, (ih - ch) * 0.45, cw, ch, 0, 0, w, h);
+  }
+
   function apply(ctx, source, w, h, params, timeMs) {
     const pal = PALETTES[params.palette];
-    if (!pal) { drawMandala(ctx, source, w, h, params, timeMs); return; }   // plain kaleidoscope
+    const portrait = params.layout !== 'mandala';
+    if (!pal) {   // plain photo: kaleidoscope, or the picture untouched
+      if (portrait) drawPortrait(ctx, source, w, h); else drawMandala(ctx, source, w, h, params, timeMs);
+      return;
+    }
 
     // 1. Mandala at reduced size -> brightness map, stretched to full range.
     const sw = Math.max(8, Math.round(w / pal.res)), sh = Math.max(8, Math.round(h / pal.res));
     const mc = PF.canvas.scratchCanvas(mandalaCache, sw, sh);
     const mctx = mc.getContext('2d', { willReadFrequently: true });
     mctx.imageSmoothingEnabled = true;
-    drawMandala(mctx, source, sw, sh, params, timeMs);
+    if (portrait) drawPortrait(mctx, source, sw, sh);
+    else drawMandala(mctx, source, sw, sh, params, timeMs);
     const md = mctx.getImageData(0, 0, sw, sh).data;
     if (lumLen !== sw * sh) { lum = new Float32Array(sw * sh); lumLen = sw * sh; }
     for (let i = 0, p = 0; i < lum.length; i++, p += 4) lum[i] = (md[p] * 0.299 + md[p + 1] * 0.587 + md[p + 2] * 0.114) / 255;
@@ -111,6 +133,10 @@
       const e = cdf[(lum[i] * 255) | 0] * 0.85 + lum[i] * 0.15;
       lum[i] = pal.gamma !== 1 ? Math.pow(e, pal.gamma) : e;
     }
+    // A touch of blur so grass and grain don't posterize into speckles.
+    lum.set(PF.grid.blur(lum, sw, sh, 1));
+    // Echo contours follow a much softer copy of the picture.
+    const echo = portrait ? PF.grid.blur(lum, sw, sh, Math.max(2, Math.round(Math.min(sw, sh) * 0.035))) : null;
 
     // 2. Melt offsets (per column / per row) and ripple settings.
     const m = Math.min(w, h);
@@ -136,6 +162,8 @@
     for (let k = 0; k < nInk; k++) pick.push(inks[Math.round(k * (inks.length - 1) / (nInk - 1))]);
     const stripeN = Math.round(params.levels) + 3;
     const ringK = 1 / (m * 0.03);
+    // How many echo bands span the picture's full brightness range.
+    const echoN = 7 + params.ripples / 100 * 11;
 
     // 4. Border: a thick frame whose inner edge wobbles, with a thin rule inside.
     const bw = params.border ? m * 0.06 : 0;
@@ -168,13 +196,25 @@
           const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0, j = y0 * sw + x0;
           const top = lum[j] + (lum[j + 1] - lum[j]) * fx, bot = lum[j + sw] + (lum[j + sw + 1] - lum[j + sw]) * fx;
           let L = top + (bot - top) * fy;
-          if (pal.stripes) {
+          let E = 0;
+          if (echo) {
+            const et = echo[j] + (echo[j + 1] - echo[j]) * fx, eb = echo[j + sw] + (echo[j + sw + 1] - echo[j + sw]) * fx;
+            E = et + (eb - et) * fy;
+          }
+          if (pal.stripes && echo) {
+            // Op-art portrait: black/white contour stripes around the shapes,
+            // thick where the picture is dark and thin where it is light.
+            const v = E * echoN + (L - 0.5) * 0.9;
+            col = pick[Math.floor(v) & 1];
+          } else if (pal.stripes) {
             // Op-art: concentric black/white rings, bent by the picture.
             const dx0 = x - cx;
             const v = Math.sqrt(dx0 * dx0 + dy0 * dy0) * ringK + L * stripeN * (1 - rip * 2.2);
             col = pick[Math.floor(v) & 1];
           } else {
-            if (rip) {
+            if (rip && echo) {
+              L += rip * Math.sin(E * echoN * 6.2832 - ripPhase);
+            } else if (rip) {
               const dx0 = x - cx;
               L += ripTab[(Math.sqrt(dx0 * dx0 + dy0 * dy0) * 2) | 0];
             }
@@ -213,9 +253,10 @@
     accepts: ['image', 'video'],
     animated: (p) => p.spin || p.flow,
     params: [
+      { key: 'layout', label: 'Layout', type: 'select', options: ['portrait', 'mandala'], default: 'portrait' },
       { key: 'palette', label: 'Inks', type: 'select', options: ['acid poster', 'op-art', 'blacklight', 'photo'], default: 'acid poster' },
-      { key: 'levels', label: 'Flat colors', type: 'range', min: 2, max: 6, step: 1, default: 5 },
-      { key: 'melt', label: 'Melt', type: 'range', min: 0, max: 100, step: 1, default: 55 },
+      { key: 'levels', label: 'Flat colors', type: 'range', min: 2, max: 6, step: 1, default: 4 },
+      { key: 'melt', label: 'Melt', type: 'range', min: 0, max: 100, step: 1, default: 35 },
       { key: 'ripples', label: 'Ripple bands', type: 'range', min: 0, max: 100, step: 1, default: 45 },
       { key: 'border', label: 'Poster border', type: 'toggle', default: true },
       { key: 'segments', label: 'Segments', type: 'range', min: 2, max: 24, step: 1, default: 8 },
@@ -228,10 +269,11 @@
       { key: 'flow', label: 'Flowing melt', type: 'toggle', default: false },
     ],
     presets: {
-      'acid poster':  { palette: 'acid poster', levels: 5, melt: 55, ripples: 45, border: true, segments: 8, zoom: 140, rotation: 0, offsetX: 12, offsetY: 0, mirror: true, spin: false, flow: false },
-      'op-art':       { palette: 'op-art', levels: 5, melt: 35, ripples: 70, border: true, segments: 12, zoom: 180, rotation: 30, offsetX: 18, offsetY: -8, mirror: true, spin: false, flow: false },
-      blacklight:     { palette: 'blacklight', levels: 6, melt: 70, ripples: 35, border: false, segments: 10, zoom: 160, rotation: 15, offsetX: 20, offsetY: 10, mirror: true, spin: false, flow: true },
-      kaleidoscope:   { palette: 'photo', levels: 5, melt: 0, ripples: 0, border: false, segments: 8, zoom: 140, rotation: 0, offsetX: 12, offsetY: 0, mirror: true, spin: false, flow: false },
+      'acid poster':  { layout: 'portrait', palette: 'acid poster', levels: 4, melt: 35, ripples: 45, border: true, segments: 8, zoom: 140, rotation: 0, offsetX: 12, offsetY: 0, mirror: true, spin: false, flow: false },
+      'op-art':       { layout: 'portrait', palette: 'op-art', levels: 5, melt: 35, ripples: 70, border: true, segments: 12, zoom: 180, rotation: 30, offsetX: 18, offsetY: -8, mirror: true, spin: false, flow: false },
+      'mandala poster': { layout: 'mandala', palette: 'acid poster', levels: 5, melt: 55, ripples: 45, border: true, segments: 8, zoom: 140, rotation: 0, offsetX: 12, offsetY: 0, mirror: true, spin: false, flow: false },
+      blacklight:     { layout: 'mandala', palette: 'blacklight', levels: 6, melt: 70, ripples: 35, border: false, segments: 10, zoom: 160, rotation: 15, offsetX: 20, offsetY: 10, mirror: true, spin: false, flow: true },
+      kaleidoscope:   { layout: 'mandala', palette: 'photo', levels: 5, melt: 0, ripples: 0, border: false, segments: 8, zoom: 140, rotation: 0, offsetX: 12, offsetY: 0, mirror: true, spin: false, flow: false },
     },
     apply,
   });

@@ -28,6 +28,15 @@
  * line, which looks mechanical.
  * SOLUTION: 'jitter' gives each line its own (deterministic) streak limit,
  * so streaks end raggedly, like real waterfall drips.
+ *
+ * PROBLEM: with only a brightness band to decide what gets sorted, a wide
+ * band sorts nearly whole columns end to end -- every shape dissolves into
+ * the same cone of gradient and the picture is gone.
+ * SOLUTION: 'edge breaks' (the interval approach glitch artists use): a
+ * run also stops wherever the softened picture has a real edge, so object
+ * silhouettes hold and only the insides of shapes melt. The edge mask is
+ * built from a lightly blurred luminance so grass and grain texture don't
+ * count as edges, only actual outlines do.
  */
 (function () {
   const drawCache = {};
@@ -92,8 +101,29 @@
     }
   }
 
+  /** 1 where the softened picture has an edge strong enough to stop a run. */
+  function edgeMask(px, w, h, level, scale) {
+    if (level <= 0) return null;
+    const n = w * h;
+    const L = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const v = px[i];
+      L[i] = ((v & 255) * 0.299 + ((v >>> 8) & 255) * 0.587 + ((v >>> 16) & 255) * 0.114) / 255;
+    }
+    const B = PF.grid.blur(L, w, h, Math.max(1, Math.round(2 * scale)));
+    const T = 0.012 + (1 - level / 100) * 0.09;
+    const m = new Uint8Array(n);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+        const gx = B[i + 1] - B[i - 1], gy = B[i + w] - B[i - w];
+        if (gx * gx + gy * gy > T * T) m[i] = 1;
+      }
+    }
+    return m;
+  }
+
   /** Sorts every line in one direction. `lineFilter(line)` can skip lines. */
-  function sortLines(px, w, h, vertical, params, lineFilter) {
+  function sortLines(px, w, h, vertical, params, lineFilter, edges) {
     const lines = vertical ? w : h;
     const lineLen = vertical ? h : w;
     const stride = vertical ? w : 1;
@@ -120,7 +150,7 @@
         if (i < lineLen) {
           const v = px[base + i * stride];
           const lum = ((v & 255) * 77 + ((v >>> 8) & 255) * 150 + ((v >>> 16) & 255) * 29) >> 8;
-          inBand = lum >= lo && lum <= hi;
+          inBand = lum >= lo && lum <= hi && !(edges && edges[base + i * stride]);
         }
         if (inBand && runStart < 0) runStart = i;
         const runLen = runStart < 0 ? 0 : i - runStart;
@@ -239,14 +269,16 @@
     if (!isStatic) frameN++;
 
     const dir = params.direction;
+    // Edges are read from the untouched picture, before any sorting moves it.
+    const edges = edgeMask(px, w, h, params.edgeBreak == null ? 0 : params.edgeBreak, scale);
     if (dir === 'cross') {
       // Shatter: everything sorts vertically, then random horizontal bands
       // are re-sorted sideways, so the picture breaks into slabs.
-      sortLines(px, w, h, true, params);
+      sortLines(px, w, h, true, params, null, edges);
       const bandH = Math.max(6, Math.round(38 * scale));
-      sortLines(px, w, h, false, params, (y) => PF.fx.hash(0, Math.floor(y / bandH), params.seed + 9) < 0.45);
+      sortLines(px, w, h, false, params, (y) => PF.fx.hash(0, Math.floor(y / bandH), params.seed + 9) < 0.45, edges);
     } else {
-      sortLines(px, w, h, dir === 'vertical', params);
+      sortLines(px, w, h, dir === 'vertical', params, null, edges);
     }
 
     // On video the corruption re-rolls a few times a second, like a stream
@@ -266,25 +298,27 @@
     tagline: 'Glitch art: melted sorted streaks, datamosh blocks, channel split and CRT scanlines.',
     accepts: ['image', 'video'],
     params: [
-      { key: 'low', label: 'Sort from brightness', type: 'range', min: 0, max: 255, step: 1, default: 45 },
+      { key: 'low', label: 'Sort from brightness', type: 'range', min: 0, max: 255, step: 1, default: 70 },
       { key: 'high', label: 'Sort to brightness', type: 'range', min: 0, max: 255, step: 1, default: 245 },
       { key: 'maxSpan', label: 'Longest streak (0 = no limit)', type: 'range', min: 0, max: 600, step: 10, default: 0 },
-      { key: 'jitter', label: 'Ragged streak ends', type: 'range', min: 0, max: 100, step: 1, default: 35 },
+      { key: 'jitter', label: 'Ragged streak ends', type: 'range', min: 0, max: 100, step: 1, default: 40 },
+      { key: 'edgeBreak', label: 'Keep outlines (edge breaks)', type: 'range', min: 0, max: 100, step: 1, default: 42 },
       { key: 'direction', label: 'Direction', type: 'select', options: ['vertical', 'horizontal', 'cross'], default: 'vertical' },
       { key: 'sortBy', label: 'Sort by', type: 'select', options: ['brightness', 'hue', 'saturation'], default: 'brightness' },
       { key: 'order', label: 'Order', type: 'select', options: ['ascending', 'descending'], default: 'descending' },
       { key: 'palette', label: 'Palette', type: 'select', options: ['original', 'vaporwave', 'datamosh', 'mono'], default: 'original' },
-      { key: 'blocks', label: 'Datamosh blocks', type: 'range', min: 0, max: 100, step: 1, default: 30 },
-      { key: 'rgbSplit', label: 'Channel split', type: 'range', min: 0, max: 30, step: 1, default: 6 },
-      { key: 'scanlines', label: 'Scanlines', type: 'range', min: 0, max: 100, step: 1, default: 35 },
-      { key: 'grain', label: 'Grain', type: 'range', min: 0, max: 100, step: 1, default: 25 },
+      { key: 'blocks', label: 'Datamosh blocks', type: 'range', min: 0, max: 100, step: 1, default: 0 },
+      { key: 'rgbSplit', label: 'Channel split', type: 'range', min: 0, max: 30, step: 1, default: 3 },
+      { key: 'scanlines', label: 'Scanlines', type: 'range', min: 0, max: 100, step: 1, default: 15 },
+      { key: 'grain', label: 'Grain', type: 'range', min: 0, max: 100, step: 1, default: 18 },
       { key: 'seed', label: 'Glitch seed', type: 'range', min: 1, max: 999, step: 1, default: 13 },
     ],
     presets: {
-      melt:      { low: 45, high: 245, maxSpan: 0, jitter: 35, direction: 'vertical', sortBy: 'brightness', order: 'descending', palette: 'original', blocks: 30, rgbSplit: 6, scanlines: 35, grain: 25, seed: 13 },
-      waterfall: { low: 25, high: 255, maxSpan: 380, jitter: 85, direction: 'vertical', sortBy: 'hue', order: 'ascending', palette: 'original', blocks: 10, rgbSplit: 3, scanlines: 20, grain: 18, seed: 51 },
-      vaporwave: { low: 50, high: 250, maxSpan: 0, jitter: 30, direction: 'horizontal', sortBy: 'brightness', order: 'ascending', palette: 'vaporwave', blocks: 18, rgbSplit: 8, scanlines: 55, grain: 30, seed: 7 },
-      shatter:   { low: 40, high: 230, maxSpan: 260, jitter: 60, direction: 'cross', sortBy: 'brightness', order: 'descending', palette: 'datamosh', blocks: 50, rgbSplit: 12, scanlines: 40, grain: 35, seed: 99 },
+      melt:           { low: 70, high: 255, maxSpan: 0, jitter: 40, edgeBreak: 42, direction: 'vertical', sortBy: 'brightness', order: 'descending', palette: 'original', blocks: 0, rgbSplit: 3, scanlines: 15, grain: 18, seed: 13 },
+      'sunset smear': { low: 80, high: 255, maxSpan: 0, jitter: 25, edgeBreak: 40, direction: 'horizontal', sortBy: 'brightness', order: 'ascending', palette: 'original', blocks: 0, rgbSplit: 2, scanlines: 0, grain: 12, seed: 5 },
+      waterfall:      { low: 25, high: 255, maxSpan: 380, jitter: 85, edgeBreak: 35, direction: 'vertical', sortBy: 'hue', order: 'ascending', palette: 'original', blocks: 10, rgbSplit: 3, scanlines: 20, grain: 18, seed: 51 },
+      vaporwave:      { low: 50, high: 250, maxSpan: 0, jitter: 30, edgeBreak: 50, direction: 'horizontal', sortBy: 'brightness', order: 'ascending', palette: 'vaporwave', blocks: 18, rgbSplit: 8, scanlines: 55, grain: 30, seed: 7 },
+      shatter:        { low: 40, high: 230, maxSpan: 260, jitter: 60, edgeBreak: 25, direction: 'cross', sortBy: 'brightness', order: 'descending', palette: 'datamosh', blocks: 50, rgbSplit: 12, scanlines: 40, grain: 35, seed: 99 },
     },
     apply,
   });
